@@ -1,0 +1,2385 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlightGear Mobile: Skyward Command</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --gold: #ffcc00;
+      --gold-dim: rgba(255, 204, 0, 0.22);
+      --cyan: #22d3ee;
+      --red: #ef4444;
+      --green: #22c55e;
+      --bg-deep: #07090f;
+      --panel: rgba(11, 15, 26, 0.86);
+      --panel-solid: #0d1220;
+      --border: rgba(148, 163, 184, 0.24);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #111b33 0%, var(--bg-deep) 75%);
+    }
+
+    canvas#flight-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Flight Telemetry HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: env(safe-area-inset-top, 10px) 12px 8px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .hud-cluster {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .telemetry-pill {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      min-width: 68px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .telemetry-pill .lbl {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .telemetry-pill .val {
+      font-size: clamp(13px, 2.2vw, 17px);
+      font-weight: 900;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .telemetry-pill .val.cyan { color: var(--cyan); }
+    .telemetry-pill .val.warn { color: var(--red); }
+
+    #mission-banner {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 204, 0, 0.38);
+      border-radius: 12px;
+      padding: 7px 12px;
+      max-width: min(360px, 46vw);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #mission-title {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    #mission-obj {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.94);
+      border-color: var(--gold);
+      background: var(--gold-dim);
+    }
+
+    /* Compact Radar & Waypoint Ring */
+    #radar-wrap {
+      position: absolute;
+      top: 76px;
+      right: 12px;
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: rgba(8, 12, 22, 0.82);
+      border: 2px solid rgba(255, 204, 0, 0.45);
+      box-shadow: 0 0 22px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(34, 211, 238, 0.12);
+      display: none;
+      pointer-events: none;
+      z-index: 14;
+      overflow: hidden;
+    }
+
+    canvas#radar-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Mobile Flight Controls */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 16;
+      display: none;
+    }
+
+    #stick-zone {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      left: max(16px, env(safe-area-inset-left, 16px));
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(15, 23, 42, 0.55) 75%);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      pointer-events: auto;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    #stick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 52px;
+      height: 52px;
+      margin: -26px 0 0 -26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fff7cc, var(--gold) 65%, #b45309 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(255, 204, 0, 0.45);
+      pointer-events: none;
+    }
+
+    #throttle-rail {
+      position: absolute;
+      bottom: max(22px, env(safe-area-inset-bottom, 22px));
+      left: 162px;
+      width: 44px;
+      height: 124px;
+      border-radius: 22px;
+      background: rgba(11, 15, 26, 0.78);
+      border: 1.5px solid var(--border);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    #throttle-fill {
+      width: 100%;
+      height: 65%;
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--gold) 0%, #ea580c 100%);
+      transition: height 0.05s linear;
+      pointer-events: none;
+    }
+
+    #throttle-lbl {
+      position: absolute;
+      top: 6px;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      color: var(--text);
+      text-shadow: 0 1px 3px #000;
+      pointer-events: none;
+    }
+
+    #flight-pad {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      right: max(14px, env(safe-area-inset-right, 14px));
+      width: 214px;
+      height: 146px;
+      pointer-events: auto;
+    }
+
+    .cmd-btn {
+      position: absolute;
+      border-radius: 14px;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+      transition: transform 0.08s, filter 0.12s;
+    }
+
+    .cmd-btn:active, .cmd-btn.active {
+      transform: scale(0.92);
+      filter: brightness(1.3);
+    }
+
+    #btn-boost {
+      top: 0;
+      right: 0;
+      width: 98px;
+      height: 44px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.85), rgba(180, 83, 9, 0.85));
+      border-color: #fca5a5;
+    }
+
+    #btn-fire {
+      top: 0;
+      left: 0;
+      width: 106px;
+      height: 44px;
+      background: linear-gradient(135deg, rgba(255, 204, 0, 0.9), rgba(217, 119, 6, 0.9));
+      color: #090d16;
+      border-color: #fef08a;
+    }
+
+    #btn-gear {
+      bottom: 0;
+      left: 0;
+      width: 66px;
+      height: 44px;
+      background: rgba(14, 116, 144, 0.82);
+      border-color: #67e8f9;
+    }
+
+    #btn-flaps {
+      bottom: 0;
+      left: 74px;
+      width: 66px;
+      height: 44px;
+      background: rgba(30, 64, 175, 0.82);
+      border-color: #93c5fd;
+    }
+
+    #btn-cam {
+      bottom: 0;
+      right: 0;
+      width: 66px;
+      height: 44px;
+      background: rgba(51, 65, 85, 0.85);
+    }
+
+    /* Fullscreen Overlays & Menus */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 15%, rgba(24, 38, 72, 0.94), rgba(6, 8, 15, 0.98));
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .brand-title {
+      font-size: clamp(26px, 6vw, 54px);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: -0.5px;
+      text-align: center;
+      background: linear-gradient(180deg, #ffffff 0%, var(--gold) 55%, #f97316 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 24px rgba(255, 204, 0, 0.28));
+    }
+
+    .brand-sub {
+      font-size: clamp(11px, 2vw, 14px);
+      font-weight: 700;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-top: 4px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .menu-stack {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    .btn-primary, .btn-secondary, .btn-gold {
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s, border-color 0.15s;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #2563eb, #1d4ed8);
+      border: 1px solid #60a5fa;
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #facc15, #eab308);
+      border: 1px solid #fef08a;
+      color: #090d16;
+      box-shadow: 0 8px 22px rgba(250, 204, 21, 0.3);
+    }
+
+    .btn-secondary {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-primary:active, .btn-secondary:active, .btn-gold:active {
+      transform: scale(0.97);
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 860px;
+      margin: 12px 0 16px;
+    }
+
+    .select-card {
+      background: var(--panel-solid);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .select-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(255, 204, 0, 0.25), 0 12px 24px rgba(0, 0, 0, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .select-card.locked {
+      opacity: 0.62;
+    }
+
+    .card-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .card-badge.gold {
+      background: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .stat-bars {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: grid;
+      gap: 4px;
+    }
+
+    .bar-track {
+      height: 5px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--gold));
+      border-radius: 999px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 720px;
+      max-height: 78vh;
+      overflow-y: auto;
+      touch-action: pan-y;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin: 10px 0 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-box h3 {
+      font-size: 15px;
+      color: var(--gold);
+      margin: 14px 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+    }
+
+    .modal-box h3:first-child { margin-top: 0; }
+
+    .modal-box p, .modal-box li {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+
+    .modal-box ul {
+      padding-left: 18px;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    select, input[type="range"] {
+      background: #07090f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: inherit;
+    }
+
+    #toast {
+      position: absolute;
+      bottom: max(172px, 24vh);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 15, 26, 0.94);
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      z-index: 40;
+      pointer-events: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      max-width: 88vw;
+    }
+
+    .career-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .career-strip strong { color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Primary 3D Flight Canvas -->
+    <canvas id="flight-canvas"></canvas>
+
+    <!-- Flight Telemetry HUD -->
+    <div id="hud">
+      <div class="hud-cluster">
+        <div class="telemetry-pill">
+          <div class="lbl">Speed</div>
+          <div class="val" id="hud-spd">0 KT</div>
+        </div>
+        <div class="telemetry-pill">
+          <div class="lbl">Alt</div>
+          <div class="val cyan" id="hud-alt">0 FT</div>
+        </div>
+        <div class="telemetry-pill">
+          <div class="lbl">HDG / VSI</div>
+          <div class="val" id="hud-hdg">000°</div>
+        </div>
+        <div class="telemetry-pill">
+          <div class="lbl">Thr / Flp</div>
+          <div class="val cyan" id="hud-thr">65% · F0</div>
+        </div>
+      </div>
+
+      <div id="mission-banner">
+        <div id="mission-title">FREE FLIGHT PATROL</div>
+        <div id="mission-obj">Fly through Skyward Waypoints & monitor airframe</div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="hud-btn" id="btn-env-cycle" title="Cycle Time & Weather">SKY</button>
+        <button class="hud-btn" id="btn-pause" title="Pause Flight">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- Tactical Waypoint & Target Radar -->
+    <div id="radar-wrap">
+      <canvas id="radar-canvas" width="184" height="184"></canvas>
+    </div>
+
+    <!-- Neat Mobile Touch Controls -->
+    <div id="touch-controls">
+      <div id="stick-zone" title="Pitch & Bank Joystick">
+        <div id="stick-knob"></div>
+      </div>
+
+      <div id="throttle-rail" title="Drag for Throttle">
+        <span id="throttle-lbl">THR</span>
+        <div id="throttle-fill"></div>
+      </div>
+
+      <div id="flight-pad">
+        <button class="cmd-btn" id="btn-fire">FIRE / TAG</button>
+        <button class="cmd-btn" id="btn-boost">BURNER</button>
+        <button class="cmd-btn" id="btn-gear">GEAR</button>
+        <button class="cmd-btn" id="btn-flaps">FLAPS</button>
+        <button class="cmd-btn" id="btn-cam">CAM</button>
+      </div>
+    </div>
+
+    <!-- Main Hangar Menu -->
+    <div id="screen-main" class="screen">
+      <div class="brand-title">FLIGHTGEAR MOBILE</div>
+      <div class="brand-sub">Skyward Command · 3D Flight Studio</div>
+
+      <div class="menu-stack">
+        <button class="btn-gold" id="nav-quick-launch">Launch Mission</button>
+        <button class="btn-primary" id="nav-hangar">Aircraft Hangar</button>
+        <button class="btn-secondary" id="nav-missions">Mission Briefing</button>
+        <button class="btn-secondary" id="nav-gdd">GDD & Architecture</button>
+        <button class="btn-secondary" id="nav-achievements">Achievements & Save</button>
+        <button class="btn-secondary" id="nav-settings">Flight Settings</button>
+      </div>
+
+      <div class="career-strip" id="career-summary"></div>
+    </div>
+
+    <!-- Aircraft Selection Hangar -->
+    <div id="screen-hangar" class="screen hidden">
+      <h2 style="font-size:22px;font-weight:900;color:var(--gold);letter-spacing:0.6px;">AIRCRAFT HANGAR</h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Select an airframe — larger scale, distinct flight envelope & systems</p>
+      <div class="card-grid" id="aircraft-grid"></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-secondary" data-back="main">Back</button>
+        <button class="btn-gold" id="hangar-continue">Select Mission →</button>
+      </div>
+    </div>
+
+    <!-- Mission Selection Screen -->
+    <div id="screen-missions" class="screen hidden">
+      <h2 style="font-size:22px;font-weight:900;color:var(--gold);letter-spacing:0.6px;">MISSION BRIEFING</h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Dynamic weather, waypoints, air/ground targets & storm approaches</p>
+      <div class="card-grid" id="mission-grid"></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-secondary" data-back="main">Back</button>
+        <button class="btn-gold" id="launch-selected-mission">Take Off Now</button>
+      </div>
+    </div>
+
+    <!-- In-Game GDD & Studio Dossier -->
+    <div id="screen-gdd" class="screen hidden">
+      <h2 style="font-size:20px;font-weight:900;color:var(--gold);">GDD & STUDIO ARCHITECTURE</h2>
+      <div class="modal-box" id="gdd-content"></div>
+      <button class="btn-primary" data-back="main">Return to Hangar Menu</button>
+    </div>
+
+    <!-- Achievements & Save Management -->
+    <div id="screen-achievements" class="screen hidden">
+      <h2 style="font-size:20px;font-weight:900;color:var(--gold);">ACHIEVEMENTS & PERSISTENCE</h2>
+      <div class="modal-box" id="ach-content"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <button class="btn-secondary" id="btn-reset-save" style="border-color:rgba(239,68,68,0.6);color:#fca5a5;">Reset LocalStorage</button>
+        <button class="btn-primary" data-back="main">Back</button>
+      </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="screen-settings" class="screen hidden">
+      <h2 style="font-size:20px;font-weight:900;color:var(--gold);">FLIGHT & MOBILE SETTINGS</h2>
+      <div class="modal-box">
+        <div class="setting-row">
+          <span>Touch Controls Overlay</span>
+          <select id="opt-touch">
+            <option value="auto">Auto (Mobile / Touch)</option>
+            <option value="on">Always On</option>
+            <option value="off">Off (Keyboard Only)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Flight Assist / Auto-Level</span>
+          <select id="opt-assist">
+            <option value="balanced">Balanced (Recommended)</option>
+            <option value="arcade">Arcade Crisp</option>
+            <option value="raw">Manual Raw</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Time of Day</span>
+          <select id="opt-tod">
+            <option value="day">Midday Clear</option>
+            <option value="sunset">Golden Sunset</option>
+            <option value="night">Starlit Night</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Weather Condition</span>
+          <select id="opt-weather">
+            <option value="clear">Clear Skies</option>
+            <option value="storm">Gusts & Storm Front</option>
+            <option value="fog">Coastal Sea Fog</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Master Audio Volume</span>
+          <input type="range" id="opt-vol" min="0" max="1" step="0.05" value="0.55" />
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-top:10px;">
+          <strong>Desktop Keys:</strong> W/S or Up/Down = Pitch · A/D or Left/Right = Bank/Turn · R/F = Throttle · Space = Afterburner/Boost · Enter/X = Fire/Lock · G = Gear · C = Flaps · V = Camera · P = Pause.
+        </p>
+      </div>
+      <button class="btn-gold" id="save-settings-btn">Save & Apply</button>
+    </div>
+
+    <!-- Pause / Debrief Overlay -->
+    <div id="screen-pause" class="screen hidden">
+      <h2 id="pause-heading" style="font-size:26px;font-weight:900;color:var(--gold);">FLIGHT PAUSED</h2>
+      <p id="pause-detail" style="font-size:13px;color:#cbd5e1;margin:8px 0 18px;text-align:center;max-width:420px;"></p>
+      <div class="menu-stack" style="max-width:380px;">
+        <button class="btn-gold" id="pause-resume">Resume Flight</button>
+        <button class="btn-primary" id="pause-restart">Restart Mission</button>
+        <button class="btn-secondary" id="pause-menu">Main Menu</button>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         1. PERSISTENT STATE, AIRCRAFT ROSTER, MISSIONS & GDD DATA
+         ========================================================================= */
+      const SAVE_KEY = 'flightgear_mobile_skyward_v1';
+
+      const DEFAULT_SAVE = {
+        totalScore: 0,
+        missionsCompleted: [],
+        unlockedAircraft: ['cessna172', 'f16', 'b747'],
+        selectedAircraft: 'f16',
+        selectedMission: 'waypoints',
+        achievements: {},
+        settings: {
+          touchMode: 'auto',
+          flightAssist: 'balanced',
+          tod: 'day',
+          weather: 'clear',
+          volume: 0.55
+        }
+      };
+
+      let save = loadSave();
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return structuredCloneSafe(DEFAULT_SAVE);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredCloneSafe(DEFAULT_SAVE),
+            ...parsed,
+            unlockedAircraft: Array.from(new Set([...DEFAULT_SAVE.unlockedAircraft, ...(parsed.unlockedAircraft || [])])),
+            missionsCompleted: Array.isArray(parsed.missionsCompleted) ? parsed.missionsCompleted : [],
+            achievements: { ...(parsed.achievements || {}) },
+            settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings || {}) }
+          };
+        } catch (_err) {
+          return structuredCloneSafe(DEFAULT_SAVE);
+        }
+      }
+
+      function structuredCloneSafe(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (_err) {
+          // Ignore storage quota errors in restricted sandboxes
+        }
+      }
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => el.classList.add('hidden'), 2800);
+      }
+
+      function unlockAchievement(id, title) {
+        if (!save.achievements[id]) {
+          save.achievements[id] = true;
+          persistSave();
+          showToast('ACHIEVEMENT UNLOCKED: ' + title);
+        }
+      }
+
+      const AIRCRAFT_SPECS = [
+        {
+          id: 'cessna172',
+          name: 'Cessna Skyhawk 172',
+          role: 'Bush & Coastal Trainer',
+          scale: 1.55,
+          baseSpeed: 64,
+          maxSpeed: 118,
+          climbRate: 22,
+          pitchRate: 1.25,
+          rollRate: 1.85,
+          liftFactor: 1.22,
+          canFire: false,
+          hoverCapable: false,
+          unlockReq: null,
+          stats: { speed: 45, agility: 78, payload: 42 },
+          desc: 'High-wing piston trainer with spinning prop, retractable/fixed-look gear, forgiving lift & smooth coastal handling.',
+          colors: { primary: '#f8fafc', accent: '#ef4444', trim: '#1d4ed8', canopy: '#0ea5e9' }
+        },
+        {
+          id: 'f16',
+          name: 'F-16 Falcon Interceptor',
+          role: 'Supersonic Strike Fighter',
+          scale: 1.75,
+          baseSpeed: 125,
+          maxSpeed: 245,
+          climbRate: 38,
+          pitchRate: 2.15,
+          rollRate: 2.85,
+          liftFactor: 1.0,
+          canFire: true,
+          hoverCapable: false,
+          unlockReq: null,
+          stats: { speed: 96, agility: 95, payload: 76 },
+          desc: 'Sleek delta-wing multirole jet with glowing afterburner, twin tailfins, wingtip contrails & precision ordnance.',
+          colors: { primary: '#cbd5e1', accent: '#f59e0b', trim: '#334155', canopy: '#38bdf8' }
+        },
+        {
+          id: 'b747',
+          name: 'Boeing 747 Heavy Cargo',
+          role: 'Long-Haul Widebody Liner',
+          scale: 2.15,
+          baseSpeed: 96,
+          maxSpeed: 168,
+          climbRate: 24,
+          pitchRate: 0.92,
+          rollRate: 1.15,
+          liftFactor: 1.35,
+          canFire: false,
+          hoverCapable: false,
+          unlockReq: null,
+          stats: { speed: 72, agility: 46, payload: 100 },
+          desc: 'Massive double-deck airframe with four high-bypass turbofans, swept wings & heavy momentum stability.',
+          colors: { primary: '#f1f5f9', accent: '#0284c7', trim: '#ffcc00', canopy: '#0f172a' }
+        },
+        {
+          id: 'apache',
+          name: 'AH-64 / V-280 Strike Craft',
+          role: 'Unlocked Tactical Rotorcraft',
+          scale: 1.65,
+          baseSpeed: 74,
+          maxSpeed: 145,
+          climbRate: 34,
+          pitchRate: 1.9,
+          rollRate: 2.3,
+          liftFactor: 1.4,
+          canFire: true,
+          hoverCapable: true,
+          unlockReq: 'Earn 1,500+ Total Score or complete 2 missions',
+          stats: { speed: 68, agility: 88, payload: 85 },
+          desc: 'Twin-rotor gunship with spinning main & tail rotors, stub weapon pods, precision loiter & rapid strike capability.',
+          colors: { primary: '#3f6212', accent: '#ffcc00', trim: '#1e293b', canopy: '#22d3ee' }
+        }
+      ];
+
+      const MISSIONS = [
+        {
+          id: 'waypoints',
+          name: 'Skyward Gate Circuit',
+          tag: 'Navigation · 6 Gates',
+          targetCount: 6,
+          reward: 900,
+          desc: 'Thread all 6 glowing aerial gates across islands, peaks & coastal runways before fuel/time expires.'
+        },
+        {
+          id: 'strike',
+          name: 'Coastal Strike & Intercept',
+          tag: 'Combat · 5 Targets',
+          targetCount: 5,
+          reward: 1200,
+          desc: 'Lock onto and destroy 5 hostile radar drones & ground batteries guarding the archipelago.'
+        },
+        {
+          id: 'storm_run',
+          name: 'Storm Approach & Gates',
+          tag: 'Weather · Heavy Ops',
+          targetCount: 5,
+          reward: 1350,
+          desc: 'Battle storm turbulence and low visibility while clearing 5 high-value approach beacons.'
+        },
+        {
+          id: 'patrol',
+          name: 'Open Skies Free Flight',
+          tag: 'Sandbox · Endless',
+          targetCount: 99,
+          reward: 600,
+          desc: 'Explore the 3D archipelago, test stalls, flaps, gear & afterburners, or rack up gate & target combos.'
+        }
+      ];
+
+      const ACHIEVEMENTS_LIST = [
+        { id: 'first_gate', name: 'First Waypoint', desc: 'Fly through your first aerial gate.' },
+        { id: 'first_hit', name: 'On Target', desc: 'Destroy an aerial or ground target.' },
+        { id: 'mission_clear', name: 'Mission Accomplished', desc: 'Complete any flight mission.' },
+        { id: 'storm_ace', name: 'Storm Pilot', desc: 'Fly in Storm weather or complete Storm Approach.' },
+        { id: 'rotor_unlocked', name: 'Rotor Commander', desc: 'Unlock the AH-64 / V-280 Strike Craft.' }
+      ];
+
+      const GDD_HTML = `
+        <h3>1. Game Design Document (GDD) — FlightGear Mobile: Skyward Command</h3>
+        <p><strong>Genre & Audience:</strong> Accessible 3D mobile flight simulation & aerial arcade-action built for touchscreens (iOS/Android) and desktop browsers, blending FlightGear-inspired flight surfaces, telemetry, and environment variety with snappy mobile ergonomics.</p>
+        <p><strong>Core Loop:</strong> Select an aircraft in the Hangar → choose a mission & atmospheric condition → pilot through 3D gates or engage targets using the left virtual analog stick, throttle rail, and right tactical buttons → earn score, stars, and unlock the AH-64 / V-280 Strike Craft.</p>
+        <h3>2. Aircraft & Physics Model</h3>
+        <ul>
+          <li><strong>4 Distinct Aircraft:</strong> Cessna Skyhawk 172 (high lift, prop wash, smooth bush stability), F-16 Falcon (high thrust, afterburner, responsive roll/pitch, ordnance), Boeing 747 Cargo (massive scale, 4 engines, heavy inertia), and AH-64/V-280 Strike Craft (spinning rotors, agile strike & loiter).</li>
+          <li><strong>Flight Mechanics:</strong> Pitch, bank/roll, yaw turn coupling, throttle, flaps (extra lift + gentle drag), landing gear (affects drag & runway approach), stall warning at low speed, and storm gust perturbations.</li>
+        </ul>
+        <h3>3. Studio Architecture (Zero-Backend Single File)</h3>
+        <ul>
+          <li><strong>Renderer:</strong> Three.js r128 WebGL scene with procedural ocean/islands/mountains/airports, dynamic directional sun/moon lighting, exponential fog, contrail/explosion particles, and a live 2D tactical radar canvas.</li>
+          <li><strong>Procedural Audio:</strong> Web Audio API synthesizer generating continuous engine/turbine/rotor hum, airspeed wind rush, cannon/missile bursts, target explosions, and gate chimes—no external audio files needed.</li>
+          <li><strong>Persistence:</strong> Browser <code>localStorage</code> saves high scores, completed missions, unlocked aircraft, achievements, and flight settings with a one-tap reset option.</li>
+        </ul>
+      `;
+
+      /* =========================================================================
+         2. PROCEDURAL WEB AUDIO ENGINE
+         ========================================================================= */
+      class FlightAudio {
+        constructor() {
+          this.ctx = null;
+          this.engineOsc = null;
+          this.engineGain = null;
+          this.windGain = null;
+          this.running = false;
+        }
+
+        ensure() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (this.ctx && !this.running) {
+            this.startAmbience();
+          }
+        }
+
+        startAmbience() {
+          if (!this.ctx || this.running) return;
+          this.running = true;
+
+          // Engine / Turbine hum
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 68;
+
+          const engFilter = this.ctx.createBiquadFilter();
+          engFilter.type = 'lowpass';
+          engFilter.frequency.value = 220;
+
+          this.engineGain = this.ctx.createGain();
+          this.engineGain.gain.value = 0.0001;
+
+          this.engineOsc.connect(engFilter);
+          engFilter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+
+          // Filtered noise for slipstream / wind
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          const noiseSource = this.ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+
+          const windFilter = this.ctx.createBiquadFilter();
+          windFilter.type = 'bandpass';
+          windFilter.frequency.value = 540;
+          windFilter.Q.value = 0.8;
+
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.0001;
+
+          noiseSource.connect(windFilter);
+          windFilter.connect(this.windGain);
+          this.windGain.connect(this.ctx.destination);
+          noiseSource.start();
+        }
+
+        updateTelemetry(speedRatio, throttle, boosting, activeFlight) {
+          if (!this.ctx || !this.running) return;
+          const vol = save.settings.volume;
+          const now = this.ctx.currentTime;
+          if (!activeFlight || vol <= 0.01) {
+            this.engineGain.gain.setTargetAtTime(0.0001, now, 0.08);
+            this.windGain.gain.setTargetAtTime(0.0001, now, 0.08);
+            return;
+          }
+          const targetFreq = 52 + throttle * 75 + speedRatio * 55 + (boosting ? 45 : 0);
+          this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.06);
+          this.engineGain.gain.setTargetAtTime(Math.min(0.14, (0.03 + throttle * 0.06) * vol), now, 0.08);
+          this.windGain.gain.setTargetAtTime(Math.min(0.16, (0.02 + speedRatio * 0.11) * vol), now, 0.08);
+        }
+
+        playGate() {
+          this.ensure();
+          if (!this.ctx || save.settings.volume <= 0.01) return;
+          const now = this.ctx.currentTime;
+          [587.33, 880].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+            g.gain.setValueAtTime(0.16 * save.settings.volume, now + idx * 0.07);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.25);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.26);
+          });
+        }
+
+        playShot() {
+          this.ensure();
+          if (!this.ctx || save.settings.volume <= 0.01) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+          g.gain.setValueAtTime(0.16 * save.settings.volume, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+
+        playExplosion() {
+          this.ensure();
+          if (!this.ctx || save.settings.volume <= 0.01) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+          g.gain.setValueAtTime(0.24 * save.settings.volume, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+
+        playClick() {
+          this.ensure();
+          if (!this.ctx || save.settings.volume <= 0.01) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+          g.gain.setValueAtTime(0.1 * save.settings.volume, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        }
+      }
+
+      const audio = new FlightAudio();
+
+      /* =========================================================================
+         3. THREE.JS 3D WORLD, REALISTIC BIG AIRCRAFT & ENTITIES
+         ========================================================================= */
+      const canvas = document.getElementById('flight-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      const fog = new THREE.FogExp2(0x162447, 0.00055);
+      scene.fog = fog;
+
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 4500);
+
+      // Lighting
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.9);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+      sunLight.position.set(450, 620, 320);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 50;
+      sunLight.shadow.camera.far = 2200;
+      const d = 420;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      const worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      // Ocean & Runway & Archipelago
+      const oceanGeo = new THREE.PlaneGeometry(9000, 9000, 48, 48);
+      oceanGeo.rotateX(-Math.PI / 2);
+      const oceanMat = new THREE.MeshStandardMaterial({
+        color: 0x0c4a6e,
+        roughness: 0.28,
+        metalness: 0.55
+      });
+      const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+      ocean.position.y = -4;
+      ocean.receiveShadow = true;
+      worldGroup.add(ocean);
+
+      // Main Coastal Island + Runway Strip + Peaks + Towers
+      function buildWorldEnvironment() {
+        while (worldGroup.children.length > 1) {
+          worldGroup.remove(worldGroup.children[1]);
+        }
+
+        // Primary Island Base
+        const islandMat = new THREE.MeshStandardMaterial({ color: 0x1f4e2b, roughness: 0.88 });
+        const mainIsland = new THREE.Mesh(new THREE.CylinderGeometry(520, 640, 18, 36), islandMat);
+        mainIsland.position.set(0, -5, 0);
+        mainIsland.receiveShadow = true;
+        worldGroup.add(mainIsland);
+
+        // Runway Strip on Main Island
+        const runwayMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        const runway = new THREE.Mesh(new THREE.BoxGeometry(36, 1.5, 420), runwayMat);
+        runway.position.set(0, 4.4, 40);
+        runway.receiveShadow = true;
+        worldGroup.add(runway);
+
+        // Runway Centerline Stripes
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
+        for (let z = -140; z <= 220; z += 45) {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 18), stripeMat);
+          stripe.position.set(0, 5.25, z);
+          worldGroup.add(stripe);
+        }
+
+        // Mountain Peaks & Outlying Islands
+        const peakMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+        const islandCoords = [
+          { x: -950, z: -780, r: 280, h: 210 },
+          { x: 1050, z: -640, r: 320, h: 250 },
+          { x: 860, z: 920, r: 260, h: 170 },
+          { x: -920, z: 880, r: 300, h: 190 },
+          { x: 0, z: -1550, r: 360, h: 280 }
+        ];
+
+        islandCoords.forEach((isl) => {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(isl.r * 0.75, isl.r, 16, 24), islandMat);
+          base.position.set(isl.x, -4, isl.z);
+          base.receiveShadow = true;
+          worldGroup.add(base);
+
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(isl.r * 0.52, isl.h, 7), peakMat);
+          peak.position.set(isl.x, isl.h * 0.5 - 2, isl.z);
+          peak.castShadow = true;
+          peak.receiveShadow = true;
+          worldGroup.add(peak);
+
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(isl.r * 0.19, isl.h * 0.32, 7), snowMat);
+          cap.position.set(isl.x, isl.h * 0.84 - 2, isl.z);
+          worldGroup.add(cap);
+        });
+
+        // Control Tower & Hangars near Runway
+        const hangarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
+        const hangar = new THREE.Mesh(new THREE.BoxGeometry(64, 24, 48), hangarMat);
+        hangar.position.set(68, 16, -60);
+        hangar.castShadow = true;
+        worldGroup.add(hangar);
+
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(7, 10, 56, 12), hangarMat);
+        tower.position.set(68, 32, 45);
+        tower.castShadow = true;
+        worldGroup.add(tower);
+
+        const cab = new THREE.Mesh(
+          new THREE.CylinderGeometry(12, 10, 10, 12),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.35 })
+        );
+        cab.position.set(68, 63, 45);
+        worldGroup.add(cab);
+      }
+
+      buildWorldEnvironment();
+
+      /* =========================================================================
+         4. DETAILED, LARGE 3D AIRCRAFT BUILDER
+         ========================================================================= */
+      function createAircraftMesh(spec) {
+        const root = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: spec.colors.primary,
+          roughness: 0.35,
+          metalness: 0.45
+        });
+        const accentMat = new THREE.MeshStandardMaterial({
+          color: spec.colors.accent,
+          roughness: 0.4,
+          metalness: 0.35
+        });
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: spec.colors.trim,
+          roughness: 0.55,
+          metalness: 0.5
+        });
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: spec.colors.canopy,
+          roughness: 0.12,
+          metalness: 0.85,
+          transparent: true,
+          opacity: 0.82
+        });
+
+        // Note: Aircraft nose points along -Z in local coordinates
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 13, 18), bodyMat);
+        fuselage.rotation.x = Math.PI / 2;
+        fuselage.castShadow = true;
+        root.add(fuselage);
+
+        // Tapered Nose Cone
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 4.2, 18), accentMat);
+        nose.rotation.x = -Math.PI / 2;
+        nose.position.z = -8.5;
+        nose.castShadow = true;
+        root.add(nose);
+
+        // Cockpit Canopy
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 12), glassMat);
+        canopy.scale.set(0.88, 0.72, 2.3);
+        canopy.position.set(0, 1.05, -3.4);
+        root.add(canopy);
+
+        // Main Wings (Wide span for bold silhouette)
+        const wingGeo = new THREE.BoxGeometry(19.5, 0.32, 3.8);
+        const wings = new THREE.Mesh(wingGeo, bodyMat);
+        wings.position.set(0, 0.15, 0.4);
+        wings.castShadow = true;
+        root.add(wings);
+
+        // Wingtip Stripes / Pods
+        [-9.75, 9.75].forEach((wx) => {
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 4.2), accentMat);
+          tip.position.set(wx, 0.18, 0.4);
+          root.add(tip);
+        });
+
+        // Horizontal Tailplane
+        const hTail = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.25, 2.1), trimMat);
+        hTail.position.set(0, 0.35, 5.7);
+        hTail.castShadow = true;
+        root.add(hTail);
+
+        // Vertical Fin / Rudder
+        const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.8, 2.5), accentMat);
+        vFin.position.set(0, 2.0, 5.6);
+        vFin.castShadow = true;
+        root.add(vFin);
+
+        // Landing Gear Struts & Wheels
+        const gearGroup = new THREE.Group();
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+        [
+          { x: 0, y: -1.45, z: -5.2 },
+          { x: -3.2, y: -1.55, z: 1.6 },
+          { x: 3.2, y: -1.55, z: 1.6 }
+        ].forEach((gp) => {
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.3, 8), trimMat);
+          strut.position.set(gp.x, gp.y + 0.6, gp.z);
+          gearGroup.add(strut);
+
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.42, 14), wheelMat);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(gp.x, gp.y, gp.z);
+          gearGroup.add(wheel);
+        });
+        root.add(gearGroup);
+
+        // Aircraft-Specific Details (Propeller, Afterburner, 4 Engines, or Rotor Blades)
+        const animatedParts = {
+          propeller: null,
+          rotor: null,
+          tailRotor: null,
+          burner: null,
+          gearGroup
+        };
+
+        if (spec.id === 'cessna172') {
+          const propGroup = new THREE.Group();
+          propGroup.position.set(0, 0, -10.7);
+          const blade1 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 0.12), trimMat);
+          const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.2, 0.12), trimMat);
+          propGroup.add(blade1, blade2);
+          root.add(propGroup);
+          animatedParts.propeller = propGroup;
+        } else if (spec.id === 'f16') {
+          const burnerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+          const burner = new THREE.Mesh(new THREE.ConeGeometry(0.95, 4.4, 14), burnerMat);
+          burner.rotation.x = Math.PI / 2;
+          burner.position.set(0, 0, 8.6);
+          burner.visible = false;
+          root.add(burner);
+          animatedParts.burner = burner;
+        } else if (spec.id === 'b747') {
+          // Upper deck hump + 4 underwing turbofans
+          const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 5.5, 14), bodyMat);
+          upperDeck.rotation.x = Math.PI / 2;
+          upperDeck.position.set(0, 1.25, -2.5);
+          root.add(upperDeck);
+
+          [-4.8, -8.4, 4.8, 8.4].forEach((ex) => {
+            const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.8, 14), trimMat);
+            pod.rotation.x = Math.PI / 2;
+            pod.position.set(ex, -0.75, -0.4);
+            pod.castShadow = true;
+            root.add(pod);
+          });
+        } else if (spec.id === 'apache') {
+          // Main Rotor + Stub Weapon Wings + Tail Rotor
+          const stubWing = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.24, 1.8), trimMat);
+          stubWing.position.set(0, -0.1, -0.8);
+          root.add(stubWing);
+
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.8, 10), trimMat);
+          mast.position.set(0, 1.8, -0.5);
+          root.add(mast);
+
+          const rotorGroup = new THREE.Group();
+          rotorGroup.position.set(0, 2.7, -0.5);
+          const b1 = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.14, 0.55), trimMat);
+          const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 15.5), trimMat);
+          rotorGroup.add(b1, b2);
+          root.add(rotorGroup);
+          animatedParts.rotor = rotorGroup;
+
+          const tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.45), accentMat);
+          tailRotor.position.set(0.35, 2.2, 6.3);
+          root.add(tailRotor);
+          animatedParts.tailRotor = tailRotor;
+        }
+
+        root.scale.setScalar(spec.scale);
+        return { mesh: root, parts: animatedParts };
+      }
+
+      /* =========================================================================
+         5. FLIGHT STATE, MISSIONS, TARGETS, PROJECTILES & PARTICLES
+         ========================================================================= */
+      const flightState = {
+        active: false,
+        paused: false,
+        spec: AIRCRAFT_SPECS[1],
+        mission: MISSIONS[0],
+        pos: new THREE.Vector3(0, 95, 160),
+        heading: 0, // radians, 0 = -Z (North)
+        pitch: 0,
+        roll: 0,
+        speed: 120,
+        throttle: 0.68,
+        flaps: 0, // 0, 1, 2
+        gearDown: false,
+        boosting: false,
+        camMode: 0, // 0 = Chase, 1 = Wide Chase, 2 = Cockpit-ish Nose
+        score: 0,
+        targetsCleared: 0,
+        missionTime: 0,
+        fireCooldown: 0,
+        weatherTimer: 0
+      };
+
+      let aircraftRig = null;
+      const gates = [];
+      const targets = [];
+      const projectiles = [];
+      const particles = [];
+
+      const entityGroup = new THREE.Group();
+      scene.add(entityGroup);
+
+      function clearEntities() {
+        [...gates, ...targets, ...projectiles, ...particles].forEach((obj) => {
+          if (obj.mesh) entityGroup.remove(obj.mesh);
+        });
+        gates.length = 0;
+        targets.length = 0;
+        projectiles.length = 0;
+        particles.length = 0;
+      }
+
+      function spawnGateAt(index) {
+        const angle = index * 1.15;
+        const radius = 380 + (index % 3) * 260;
+        const x = Math.sin(angle) * radius;
+        const z = -Math.cos(angle) * radius - 180;
+        const y = 75 + ((index * 37) % 110);
+
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(28, 2.4, 14, 36),
+          new THREE.MeshStandardMaterial({
+            color: 0xffcc00,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.55,
+            roughness: 0.3
+          })
+        );
+        torus.position.set(x, y, z);
+        torus.lookAt(x + Math.cos(angle), y, z + Math.sin(angle));
+        entityGroup.add(torus);
+        gates.push({ mesh: torus, radius: 34, passed: false, idx: index });
+      }
+
+      function spawnTargetAt(index) {
+        const ang = index * 1.35 + 0.5;
+        const dist = 420 + (index % 3) * 240;
+        const x = Math.cos(ang) * dist;
+        const z = Math.sin(ang) * dist - 220;
+        const airborne = index % 2 === 0;
+        const y = airborne ? 85 + (index % 3) * 35 : 12;
+
+        const grp = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(11, 0),
+          new THREE.MeshStandardMaterial({
+            color: airborne ? 0xef4444 : 0xf97316,
+            emissive: 0x991b1b,
+            emissiveIntensity: 0.5
+          })
+        );
+        grp.add(core);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(15, 1.1, 10, 24),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+        );
+        grp.add(ring);
+
+        grp.position.set(x, y, z);
+        entityGroup.add(grp);
+        targets.push({ mesh: grp, ring, airborne, basePos: new THREE.Vector3(x, y, z), phase: index, alive: true });
+      }
+
+      function spawnBurst(pos, colorHex, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 2.2, 2.2),
+            new THREE.MeshBasicMaterial({ color: colorHex })
+          );
+          m.position.copy(pos);
+          entityGroup.add(m);
+          particles.push({
+            mesh: m,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 36,
+              (Math.random() - 0.3) * 32,
+              (Math.random() - 0.5) * 36
+            ),
+            life: 0.75 + Math.random() * 0.45
+          });
+        }
+      }
+
+      function fireWeapon() {
+        if (!flightState.active || flightState.paused || flightState.fireCooldown > 0) return;
+        if (!flightState.spec.canFire) {
+          showToast('Select F-16 Falcon or AH-64 Strike Craft to fire weapons!');
+          return;
+        }
+        flightState.fireCooldown = 0.22;
+        audio.playShot();
+
+        const fwd = new THREE.Vector3(-Math.sin(flightState.heading) * Math.cos(flightState.pitch), Math.sin(flightState.pitch), -Math.cos(flightState.heading) * Math.cos(flightState.pitch)).normalize();
+        const bolt = new THREE.Mesh(
+          new THREE.SphereGeometry(2.1, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffcc00 })
+        );
+        bolt.position.copy(flightState.pos).addScaledVector(fwd, 14);
+        entityGroup.add(bolt);
+        projectiles.push({
+          mesh: bolt,
+          vel: fwd.multiplyScalar(flightState.speed * 2.2 + 240),
+          life: 1.8
+        });
+      }
+
+      function applyAtmosphere() {
+        const tod = save.settings.tod;
+        const weather = save.settings.weather;
+
+        if (tod === 'day') {
+          renderer.setClearColor(weather === 'storm' ? 0x1e293b : 0x38bdf8);
+          fog.color.setHex(weather === 'storm' ? 0x334155 : weather === 'fog' ? 0x94a3b8 : 0x7dd3fc);
+          sunLight.color.setHex(0xfffbeb);
+          sunLight.intensity = weather === 'storm' ? 0.7 : 1.45;
+          hemiLight.intensity = 0.95;
+        } else if (tod === 'sunset') {
+          renderer.setClearColor(0x7c2d12);
+          fog.color.setHex(0xc2410c);
+          sunLight.color.setHex(0xfdba74);
+          sunLight.intensity = 1.2;
+          hemiLight.intensity = 0.75;
+        } else {
+          renderer.setClearColor(0x050814);
+          fog.color.setHex(0x0b132b);
+          sunLight.color.setHex(0x93c5fd);
+          sunLight.intensity = 0.55;
+          hemiLight.intensity = 0.45;
+        }
+
+        if (weather === 'fog') {
+          fog.density = 0.00145;
+        } else if (weather === 'storm') {
+          fog.density = 0.00095;
+          unlockAchievement('storm_ace', 'Storm Pilot');
+        } else {
+          fog.density = 0.00048;
+        }
+      }
+
+      function setupMissionEntities() {
+        clearEntities();
+        flightState.targetsCleared = 0;
+        flightState.missionTime = 0;
+
+        if (flightState.mission.id === 'strike') {
+          for (let i = 0; i < 6; i++) spawnTargetAt(i);
+        } else {
+          const count = flightState.mission.id === 'patrol' ? 8 : flightState.mission.targetCount;
+          for (let i = 0; i < count; i++) spawnGateAt(i);
+          for (let j = 0; j < 3; j++) spawnTargetAt(j);
+        }
+      }
+
+      function launchFlight() {
+        const spec = AIRCRAFT_SPECS.find((a) => a.id === save.selectedAircraft) || AIRCRAFT_SPECS[1];
+        const mission = MISSIONS.find((m) => m.id === save.selectedMission) || MISSIONS[0];
+
+        if (spec.unlockReq && !save.unlockedAircraft.includes(spec.id)) {
+          showToast('Aircraft locked: ' + spec.unlockReq);
+          return;
+        }
+
+        if (aircraftRig) {
+          scene.remove(aircraftRig.mesh);
+        }
+
+        flightState.spec = spec;
+        flightState.mission = mission;
+        flightState.pos.set(0, 75, 165);
+        flightState.heading = 0;
+        flightState.pitch = 0.04;
+        flightState.roll = 0;
+        flightState.throttle = 0.72;
+        flightState.speed = spec.baseSpeed * 1.15;
+        flightState.flaps = 0;
+        flightState.gearDown = false;
+        flightState.boosting = false;
+        flightState.score = 0;
+        flightState.active = true;
+        flightState.paused = false;
+
+        aircraftRig = createAircraftMesh(spec);
+        scene.add(aircraftRig.mesh);
+
+        if (mission.id === 'storm_run') {
+          save.settings.weather = 'storm';
+          persistSave();
+        }
+
+        applyAtmosphere();
+        setupMissionEntities();
+        setOverlayScreen(null);
+        audio.ensure();
+        showToast(`${spec.name} — ${mission.name}`);
+      }
+
+      /* =========================================================================
+         6. MOBILE ANALOG JOYSTICK, THROTTLE & KEYBOARD INPUTS
+         ========================================================================= */
+      const stickZone = document.getElementById('stick-zone');
+      const stickKnob = document.getElementById('stick-knob');
+      const throttleRail = document.getElementById('throttle-rail');
+      const throttleFill = document.getElementById('throttle-fill');
+
+      const controlState = {
+        stickX: 0, // -1 left bank .. +1 right bank
+        stickY: 0, // -1 nose up .. +1 nose down
+        boost: false,
+        keys: {}
+      };
+
+      let stickPointerId = null;
+      let throttlePointerId = null;
+
+      function updateStick(clientX, clientY) {
+        const rect = stickZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.38;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        controlState.stickX = dx / maxR;
+        controlState.stickY = dy / maxR;
+      }
+
+      function resetStick() {
+        stickPointerId = null;
+        controlState.stickX = 0;
+        controlState.stickY = 0;
+        stickKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      stickZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.ensure();
+        stickPointerId = e.pointerId;
+        stickZone.setPointerCapture(e.pointerId);
+        updateStick(e.clientX, e.clientY);
+      });
+
+      stickZone.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== stickPointerId) return;
+        updateStick(e.clientX, e.clientY);
+      });
+
+      stickZone.addEventListener('pointerup', (e) => {
+        if (e.pointerId === stickPointerId) resetStick();
+      });
+      stickZone.addEventListener('pointercancel', (e) => {
+        if (e.pointerId === stickPointerId) resetStick();
+      });
+
+      function updateThrottleFromY(clientY) {
+        const rect = throttleRail.getBoundingClientRect();
+        const ratio = 1 - (clientY - rect.top) / rect.height;
+        flightState.throttle = Math.max(0.05, Math.min(1.0, ratio));
+        throttleFill.style.height = Math.round(flightState.throttle * 100) + '%';
+      }
+
+      throttleRail.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.ensure();
+        throttlePointerId = e.pointerId;
+        throttleRail.setPointerCapture(e.pointerId);
+        updateThrottleFromY(e.clientY);
+      });
+
+      throttleRail.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== throttlePointerId) return;
+        updateThrottleFromY(e.clientY);
+      });
+
+      throttleRail.addEventListener('pointerup', (e) => {
+        if (e.pointerId === throttlePointerId) throttlePointerId = null;
+      });
+
+      const btnBoost = document.getElementById('btn-boost');
+      btnBoost.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.ensure();
+        controlState.boost = true;
+        btnBoost.classList.add('active');
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+        btnBoost.addEventListener(ev, () => {
+          controlState.boost = false;
+          btnBoost.classList.remove('active');
+        });
+      });
+
+      document.getElementById('btn-fire').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        fireWeapon();
+      });
+
+      document.getElementById('btn-gear').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.playClick();
+        flightState.gearDown = !flightState.gearDown;
+        showToast('Landing Gear: ' + (flightState.gearDown ? 'DOWN' : 'UP'));
+      });
+
+      document.getElementById('btn-flaps').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.playClick();
+        flightState.flaps = (flightState.flaps + 1) % 3;
+        showToast('Flaps Position: F' + flightState.flaps);
+      });
+
+      document.getElementById('btn-cam').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.playClick();
+        flightState.camMode = (flightState.camMode + 1) % 3;
+        const labels = ['Chase Cam', 'Wide Sky Cam', 'Nose / Cockpit View'];
+        showToast(labels[flightState.camMode]);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        controlState.keys[e.code] = true;
+        if (e.code === 'KeyP' && flightState.active) {
+          togglePause();
+        } else if (e.code === 'Space' || e.code === 'KeyX' || e.code === 'Enter') {
+          if (flightState.active && !flightState.paused) {
+            if (e.code === 'Space') controlState.boost = true;
+            else fireWeapon();
+          }
+        } else if (e.code === 'KeyG' && flightState.active) {
+          flightState.gearDown = !flightState.gearDown;
+          showToast('Landing Gear: ' + (flightState.gearDown ? 'DOWN' : 'UP'));
+        } else if (e.code === 'KeyC' && flightState.active) {
+          flightState.flaps = (flightState.flaps + 1) % 3;
+          showToast('Flaps: F' + flightState.flaps);
+        } else if (e.code === 'KeyV' && flightState.active) {
+          flightState.camMode = (flightState.camMode + 1) % 3;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        controlState.keys[e.code] = false;
+        if (e.code === 'Space') controlState.boost = false;
+      });
+
+      /* =========================================================================
+         7. FLIGHT SIMULATION, RADAR & MAIN RENDER LOOP
+         ========================================================================= */
+      const radarCanvas = document.getElementById('radar-canvas');
+      const radarCtx = radarCanvas.getContext('2d');
+
+      function updateRadar() {
+        const w = radarCanvas.width;
+        const h = radarCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const rMax = w * 0.44;
+        const range = 1400;
+
+        radarCtx.clearRect(0, 0, w, h);
+        radarCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        radarCtx.lineWidth = 1.5;
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, rMax, 0, Math.PI * 2);
+        radarCtx.arc(cx, cy, rMax * 0.5, 0, Math.PI * 2);
+        radarCtx.stroke();
+
+        // Player heading triangle at center
+        radarCtx.fillStyle = '#22d3ee';
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy - 7);
+        radarCtx.lineTo(cx - 5, cy + 5);
+        radarCtx.lineTo(cx + 5, cy + 5);
+        radarCtx.closePath();
+        radarCtx.fill();
+
+        const cosH = Math.cos(flightState.heading);
+        const sinH = Math.sin(flightState.heading);
+
+        function plotBlip(wx, wz, color) {
+          const dx = wx - flightState.pos.x;
+          const dz = wz - flightState.pos.z;
+          // Rotate relative to heading so forward (-Z) is up on radar
+          const rx = dx * cosH - dz * sinH;
+          const rz = dx * sinH + dz * cosH;
+          const px = cx + Math.max(-rMax, Math.min(rMax, (rx / range) * rMax));
+          const py = cy + Math.max(-rMax, Math.min(rMax, (rz / range) * rMax));
+          radarCtx.fillStyle = color;
+          radarCtx.beginPath();
+          radarCtx.arc(px, py, 3.6, 0, Math.PI * 2);
+          radarCtx.fill();
+        }
+
+        gates.forEach((g) => {
+          if (!g.passed) plotBlip(g.mesh.position.x, g.mesh.position.z, '#ffcc00');
+        });
+        targets.forEach((t) => {
+          if (t.alive) plotBlip(t.mesh.position.x, t.mesh.position.z, '#ef4444');
+        });
+      }
+
+      function stepFlight(dt) {
+        const spec = flightState.spec;
+        flightState.missionTime += dt;
+        if (flightState.fireCooldown > 0) flightState.fireCooldown -= dt;
+
+        // Keyboard overrides/additions
+        let bankInput = controlState.stickX;
+        let pitchInput = controlState.stickY;
+        if (controlState.keys['ArrowLeft'] || controlState.keys['KeyA']) bankInput -= 1;
+        if (controlState.keys['ArrowRight'] || controlState.keys['KeyD']) bankInput += 1;
+        if (controlState.keys['ArrowUp'] || controlState.keys['KeyW']) pitchInput -= 1;
+        if (controlState.keys['ArrowDown'] || controlState.keys['KeyS']) pitchInput += 1;
+        if (controlState.keys['KeyR']) flightState.throttle = Math.min(1, flightState.throttle + dt * 0.65);
+        if (controlState.keys['KeyF']) flightState.throttle = Math.max(0.05, flightState.throttle - dt * 0.65);
+
+        bankInput = Math.max(-1, Math.min(1, bankInput));
+        pitchInput = Math.max(-1, Math.min(1, pitchInput));
+        throttleFill.style.height = Math.round(flightState.throttle * 100) + '%';
+
+        const boosting = !!(controlState.boost || controlState.keys['ShiftLeft'] || controlState.keys['ShiftRight']);
+        flightState.boosting = boosting;
+
+        // Speed & thrust
+        const flapDrag = flightState.flaps * 8;
+        const gearDrag = flightState.gearDown ? 10 : 0;
+        const targetSpeed =
+          spec.baseSpeed * 0.45 +
+          flightState.throttle * (spec.maxSpeed - spec.baseSpeed * 0.45) +
+          (boosting ? 48 : 0) -
+          flapDrag -
+          gearDrag;
+
+        flightState.speed += (Math.max(24, targetSpeed) - flightState.speed) * Math.min(1, dt * 2.2);
+
+        // Bank, Pitch & Coordinated Turn
+        const assist = save.settings.flightAssist;
+        const targetRoll = -bankInput * 0.78;
+        flightState.roll += (targetRoll - flightState.roll) * Math.min(1, dt * spec.rollRate * 2.4);
+
+        const targetPitch = -pitchInput * 0.58 + flightState.flaps * 0.04;
+        flightState.pitch += (targetPitch - flightState.pitch) * Math.min(1, dt * spec.pitchRate * 2.2);
+
+        if (assist === 'balanced' && Math.abs(bankInput) < 0.05 && Math.abs(pitchInput) < 0.05) {
+          flightState.roll *= Math.pow(0.35, dt);
+          flightState.pitch *= Math.pow(0.45, dt);
+        }
+
+        // Turn rate combines roll banking and direct yaw input
+        const turnRate = (-flightState.roll * 1.05 - bankInput * 0.55) * (spec.rollRate * 0.45);
+        flightState.heading += turnRate * dt;
+
+        // Weather gust turbulence
+        flightState.weatherTimer += dt;
+        let gustY = 0;
+        if (save.settings.weather === 'storm') {
+          gustY = Math.sin(flightState.weatherTimer * 4.2) * 10;
+          flightState.heading += Math.cos(flightState.weatherTimer * 2.7) * 0.14 * dt;
+        }
+
+        // Velocity vector
+        const horizSpeed = flightState.speed * Math.cos(flightState.pitch * 0.65);
+        const vertSpeed =
+          Math.sin(flightState.pitch) * flightState.speed * 0.55 +
+          (flightState.throttle - 0.48) * spec.climbRate * 0.45 +
+          flightState.flaps * 4.5 +
+          gustY -
+          11.5;
+
+        flightState.pos.x += -Math.sin(flightState.heading) * horizSpeed * dt;
+        flightState.pos.z += -Math.cos(flightState.heading) * horizSpeed * dt;
+        flightState.pos.y += vertSpeed * dt;
+
+        // Keep within operational airspace bounds & prevent underground clipping
+        const maxRadius = 1850;
+        const distFromOrigin = Math.hypot(flightState.pos.x, flightState.pos.z);
+        if (distFromOrigin > maxRadius) {
+          const pullAngle = Math.atan2(-flightState.pos.x, -flightState.pos.z);
+          flightState.heading += Math.sin(pullAngle - flightState.heading) * 1.8 * dt;
+        }
+
+        if (flightState.pos.y < 10) {
+          flightState.pos.y = 10;
+          if (flightState.pitch < 0) flightState.pitch = 0.05;
+        } else if (flightState.pos.y > 540) {
+          flightState.pos.y = 540;
+          if (flightState.pitch > 0) flightState.pitch = -0.05;
+        }
+
+        // Update 3D Aircraft Mesh & Animated Parts
+        aircraftRig.mesh.position.copy(flightState.pos);
+        aircraftRig.mesh.rotation.order = 'YXZ';
+        aircraftRig.mesh.rotation.y = flightState.heading;
+        aircraftRig.mesh.rotation.x = flightState.pitch;
+        aircraftRig.mesh.rotation.z = flightState.roll;
+
+        if (aircraftRig.parts.propeller) {
+          aircraftRig.parts.propeller.rotation.z += (14 + flightState.throttle * 28) * dt;
+        }
+        if (aircraftRig.parts.rotor) {
+          aircraftRig.parts.rotor.rotation.y += 24 * dt;
+        }
+        if (aircraftRig.parts.tailRotor) {
+          aircraftRig.parts.tailRotor.rotation.x += 34 * dt;
+        }
+        if (aircraftRig.parts.burner) {
+          aircraftRig.parts.burner.visible = boosting || flightState.throttle > 0.88;
+          aircraftRig.parts.burner.scale.z = boosting ? 1.45 + Math.sin(flightState.weatherTimer * 40) * 0.25 : 0.85;
+        }
+        if (aircraftRig.parts.gearGroup) {
+          const targetGearY = flightState.gearDown ? 0 : -1.2;
+          aircraftRig.parts.gearGroup.position.y += (targetGearY - aircraftRig.parts.gearGroup.position.y) * Math.min(1, dt * 5);
+          aircraftRig.parts.gearGroup.visible = flightState.gearDown || aircraftRig.parts.gearGroup.position.y > -1.05;
+        }
+
+        // Camera Follow Modes
+        const forward = new THREE.Vector3(-Math.sin(flightState.heading), 0, -Math.cos(flightState.heading));
+        if (flightState.camMode === 0) {
+          const desiredCam = flightState.pos.clone().addScaledVector(forward, -34).add(new THREE.Vector3(0, 12, 0));
+          camera.position.lerp(desiredCam, Math.min(1, dt * 6.5));
+          camera.lookAt(flightState.pos.clone().addScaledVector(forward, 26));
+        } else if (flightState.camMode === 1) {
+          const desiredCam = flightState.pos.clone().addScaledVector(forward, -56).add(new THREE.Vector3(0, 22, 0));
+          camera.position.lerp(desiredCam, Math.min(1, dt * 5));
+          camera.lookAt(flightState.pos.clone().addScaledVector(forward, 18));
+        } else {
+          const noseCam = flightState.pos.clone().addScaledVector(forward, 9).add(new THREE.Vector3(0, 2.5, 0));
+          camera.position.copy(noseCam);
+          camera.lookAt(flightState.pos.clone().addScaledVector(forward, 80).add(new THREE.Vector3(0, Math.sin(flightState.pitch) * 45, 0)));
+        }
+
+        // Gate Collisions
+        gates.forEach((g) => {
+          if (!g.passed && flightState.pos.distanceTo(g.mesh.position) < g.radius + spec.scale * 5) {
+            g.passed = true;
+            g.mesh.material.color.setHex(0x22c55e);
+            g.mesh.material.emissive.setHex(0x15803d);
+            flightState.score += 250;
+            flightState.targetsCleared += 1;
+            audio.playGate();
+            spawnBurst(g.mesh.position, 0xffcc00, 12);
+            unlockAchievement('first_gate', 'First Waypoint');
+            showToast(`Gate Cleared! +250 PTS (${flightState.targetsCleared})`);
+          }
+        });
+
+        // Target Patrol & Projectile Collisions
+        targets.forEach((t) => {
+          if (!t.alive) return;
+          t.phase += dt * 1.4;
+          t.ring.rotation.z += dt * 2.2;
+          if (t.airborne) {
+            t.mesh.position.x = t.basePos.x + Math.cos(t.phase) * 55;
+            t.mesh.position.z = t.basePos.z + Math.sin(t.phase) * 55;
+          }
+        });
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.life -= dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+
+          let hitSomething = false;
+          for (const t of targets) {
+            if (t.alive && p.mesh.position.distanceTo(t.mesh.position) < 22) {
+              t.alive = false;
+              entityGroup.remove(t.mesh);
+              flightState.score += 350;
+              flightState.targetsCleared += 1;
+              hitSomething = true;
+              audio.playExplosion();
+              spawnBurst(t.mesh.position, 0xef4444, 18);
+              unlockAchievement('first_hit', 'On Target');
+              showToast('Target Destroyed! +350 PTS');
+              break;
+            }
+          }
+
+          if (hitSomething || p.life <= 0) {
+            entityGroup.remove(p.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Particle updates
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          pt.mesh.position.addScaledVector(pt.vel, dt);
+          pt.vel.y -= 18 * dt;
+          if (pt.life <= 0) {
+            entityGroup.remove(pt.mesh);
+            particles.splice(i, 1);
+          }
+        }
+
+        // Check Mission Completion
+        const required = flightState.mission.targetCount;
+        if (flightState.mission.id !== 'patrol' && flightState.targetsCleared >= required) {
+          completeMission();
+        }
+
+        // Update Telemetry HUD & Radar
+        const knots = Math.round(flightState.speed * 1.65);
+        const feet = Math.round(flightState.pos.y * 18);
+        const deg = (((-flightState.heading * 180) / Math.PI) % 360 + 360) % 360;
+
+        document.getElementById('hud-spd').textContent = knots + ' KT';
+        document.getElementById('hud-alt').textContent = feet + ' FT';
+        document.getElementById('hud-hdg').textContent = String(Math.round(deg)).padStart(3, '0') + '°';
+        document.getElementById('hud-thr').textContent = `${Math.round(flightState.throttle * 100)}% · F${flightState.flaps}`;
+
+        if (flightState.mission.id === 'patrol') {
+          document.getElementById('mission-obj').textContent = `Score: ${flightState.score} · Cleared: ${flightState.targetsCleared}`;
+        } else {
+          document.getElementById('mission-obj').textContent = `Objectives: ${flightState.targetsCleared}/${required} · Score: ${flightState.score}`;
+        }
+
+        audio.updateTelemetry(
+          flightState.speed / spec.maxSpeed,
+          flightState.throttle,
+          boosting,
+          true
+        );
+        updateRadar();
+      }
+
+      function completeMission() {
+        flightState.active = false;
+        flightState.paused = true;
+        audio.updateTelemetry(0, 0, false, false);
+
+        const totalEarned = flightState.score + flightState.mission.reward;
+        save.totalScore += totalEarned;
+        if (!save.missionsCompleted.includes(flightState.mission.id)) {
+          save.missionsCompleted.push(flightState.mission.id);
+        }
+        unlockAchievement('mission_clear', 'Mission Accomplished');
+
+        if (!save.unlockedAircraft.includes('apache') && (save.totalScore >= 1500 || save.missionsCompleted.length >= 2)) {
+          save.unlockedAircraft.push('apache');
+          unlockAchievement('rotor_unlocked', 'Rotor Commander');
+          showToast('UNLOCKED: AH-64 / V-280 Strike Craft!');
+        }
+
+        persistSave();
+        document.getElementById('pause-heading').textContent = 'MISSION COMPLETE';
+        document.getElementById('pause-detail').textContent =
+          `${flightState.mission.name} cleared! Mission Score: ${flightState.score} + Bonus ${flightState.mission.reward} = +${totalEarned} Career PTS.`;
+        document.getElementById('pause-resume').classList.add('hidden');
+        setOverlayScreen('pause');
+      }
+
+      function togglePause() {
+        if (!flightState.active) return;
+        flightState.paused = !flightState.paused;
+        if (flightState.paused) {
+          audio.updateTelemetry(0, 0, false, false);
+          document.getElementById('pause-heading').textContent = 'FLIGHT PAUSED';
+          document.getElementById('pause-detail').textContent =
+            `${flightState.spec.name} · ${flightState.mission.name} · Current Score: ${flightState.score}`;
+          document.getElementById('pause-resume').classList.remove('hidden');
+          setOverlayScreen('pause');
+        } else {
+          setOverlayScreen(null);
+        }
+      }
+
+      let lastFrameTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+        lastFrameTime = now;
+
+        if (!flightState.active) {
+          // Gentle scenic orbit camera over the archipelago in menus
+          const t = now * 0.00018;
+          camera.position.set(Math.sin(t) * 440, 145, Math.cos(t) * 440);
+          camera.lookAt(0, 25, -80);
+          audio.updateTelemetry(0, 0, false, false);
+        } else if (!flightState.paused) {
+          stepFlight(dt);
+        }
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+
+      /* =========================================================================
+         8. UI NAVIGATION, HANGAR, MISSIONS, SETTINGS & ACHIEVEMENTS
+         ========================================================================= */
+      const SCREENS = {
+        main: document.getElementById('screen-main'),
+        hangar: document.getElementById('screen-hangar'),
+        missions: document.getElementById('screen-missions'),
+        gdd: document.getElementById('screen-gdd'),
+        achievements: document.getElementById('screen-achievements'),
+        settings: document.getElementById('screen-settings'),
+        pause: document.getElementById('screen-pause')
+      };
+
+      function shouldShowTouch() {
+        const mode = save.settings.touchMode;
+        if (mode === 'on') return true;
+        if (mode === 'off') return false;
+        return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 900;
+      }
+
+      function setOverlayScreen(name) {
+        Object.entries(SCREENS).forEach(([key, el]) => {
+          el.classList.toggle('hidden', key !== name);
+        });
+
+        const hudVisible = flightState.active && name === null;
+        document.getElementById('hud').style.display = hudVisible ? 'flex' : 'none';
+        document.getElementById('radar-wrap').style.display = hudVisible ? 'block' : 'none';
+        document.getElementById('touch-controls').style.display = hudVisible && shouldShowTouch() ? 'block' : 'none';
+
+        if (name === 'main') {
+          updateCareerSummary();
+        } else if (name === 'hangar') {
+          renderAircraftCards();
+        } else if (name === 'missions') {
+          renderMissionCards();
+        } else if (name === 'gdd') {
+          document.getElementById('gdd-content').innerHTML = GDD_HTML;
+        } else if (name === 'achievements') {
+          renderAchievements();
+        } else if (name === 'settings') {
+          syncSettingsForm();
+        }
+      }
+
+      function updateCareerSummary() {
+        document.getElementById('career-summary').innerHTML = `
+          <span>Career Score: <strong>${save.totalScore}</strong></span>
+          <span>Missions Cleared: <strong>${save.missionsCompleted.length}/${MISSIONS.length - 1}</strong></span>
+          <span>Aircraft Unlocked: <strong>${save.unlockedAircraft.length}/${AIRCRAFT_SPECS.length}</strong></span>
+        `;
+      }
+
+      function renderAircraftCards() {
+        const grid = document.getElementById('aircraft-grid');
+        grid.innerHTML = '';
+        AIRCRAFT_SPECS.forEach((spec) => {
+          const unlocked = save.unlockedAircraft.includes(spec.id);
+          const selected = save.selectedAircraft === spec.id;
+          const card = document.createElement('div');
+          card.className = `select-card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}`;
+          card.innerHTML = `
+            <div>
+              <span class="card-badge ${unlocked ? 'gold' : ''}">${unlocked ? spec.role : 'LOCKED'}</span>
+              <div class="card-title">${spec.name}</div>
+              <p class="card-desc" style="margin-top:4px;">${unlocked ? spec.desc : spec.unlockReq}</p>
+            </div>
+            <div class="stat-bars">
+              <div>Speed <div class="bar-track"><div class="bar-fill" style="width:${spec.stats.speed}%"></div></div></div>
+              <div>Agility <div class="bar-track"><div class="bar-fill" style="width:${spec.stats.agility}%"></div></div></div>
+              <div>Lift / Strike <div class="bar-track"><div class="bar-fill" style="width:${spec.stats.payload}%"></div></div></div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            audio.playClick();
+            if (!unlocked) {
+              showToast('Locked: ' + spec.unlockReq);
+              return;
+            }
+            save.selectedAircraft = spec.id;
+            persistSave();
+            renderAircraftCards();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderMissionCards() {
+        const grid = document.getElementById('mission-grid');
+        grid.innerHTML = '';
+        MISSIONS.forEach((m) => {
+          const selected = save.selectedMission === m.id;
+          const cleared = save.missionsCompleted.includes(m.id);
+          const card = document.createElement('div');
+          card.className = `select-card ${selected ? 'selected' : ''}`;
+          card.innerHTML = `
+            <div>
+              <span class="card-badge ${cleared ? 'gold' : ''}">${cleared ? 'CLEARED · ' : ''}${m.tag}</span>
+              <div class="card-title">${m.name}</div>
+              <p class="card-desc" style="margin-top:4px;">${m.desc}</p>
+            </div>
+            <div style="font-size:11px;font-weight:800;color:var(--gold);">Reward: +${m.reward} PTS</div>
+          `;
+          card.addEventListener('click', () => {
+            audio.playClick();
+            save.selectedMission = m.id;
+            persistSave();
+            renderMissionCards();
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderAchievements() {
+        const box = document.getElementById('ach-content');
+        const rows = ACHIEVEMENTS_LIST.map((a) => {
+          const done = !!save.achievements[a.id];
+          return `
+            <div class="setting-row">
+              <div>
+                <div style="font-weight:800;color:${done ? 'var(--gold)' : 'var(--text)'}">${a.name}</div>
+                <div style="font-size:12px;color:var(--muted)">${a.desc}</div>
+              </div>
+              <span style="font-size:11px;font-weight:900;color:${done ? 'var(--green)' : 'var(--muted)'}">${done ? 'UNLOCKED' : 'LOCKED'}</span>
+            </div>
+          `;
+        }).join('');
+        box.innerHTML = `<h3>Pilot Milestones</h3>${rows}`;
+      }
+
+      function syncSettingsForm() {
+        document.getElementById('opt-touch').value = save.settings.touchMode;
+        document.getElementById('opt-assist').value = save.settings.flightAssist;
+        document.getElementById('opt-tod').value = save.settings.tod;
+        document.getElementById('opt-weather').value = save.settings.weather;
+        document.getElementById('opt-vol').value = save.settings.volume;
+      }
+
+      document.getElementById('nav-quick-launch').addEventListener('click', () => {
+        audio.playClick();
+        launchFlight();
+      });
+      document.getElementById('nav-hangar').addEventListener('click', () => { audio.playClick(); setOverlayScreen('hangar'); });
+      document.getElementById('nav-missions').addEventListener('click', () => { audio.playClick(); setOverlayScreen('missions'); });
+      document.getElementById('nav-gdd').addEventListener('click', () => { audio.playClick(); setOverlayScreen('gdd'); });
+      document.getElementById('nav-achievements').addEventListener('click', () => { audio.playClick(); setOverlayScreen('achievements'); });
+      document.getElementById('nav-settings').addEventListener('click', () => { audio.playClick(); setOverlayScreen('settings'); });
+
+      document.querySelectorAll('[data-back]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.playClick();
+          setOverlayScreen(btn.getAttribute('data-back'));
+        });
+      });
+
+      document.getElementById('hangar-continue').addEventListener('click', () => {
+        audio.playClick();
+        setOverlayScreen('missions');
+      });
+
+      document.getElementById('launch-selected-mission').addEventListener('click', () => {
+        audio.playClick();
+        launchFlight();
+      });
+
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        save.settings.touchMode = document.getElementById('opt-touch').value;
+        save.settings.flightAssist = document.getElementById('opt-assist').value;
+        save.settings.tod = document.getElementById('opt-tod').value;
+        save.settings.weather = document.getElementById('opt-weather').value;
+        save.settings.volume = parseFloat(document.getElementById('opt-vol').value);
+        persistSave();
+        applyAtmosphere();
+        audio.playClick();
+        setOverlayScreen('main');
+        showToast('Flight settings saved');
+      });
+
+      document.getElementById('btn-reset-save').addEventListener('click', () => {
+        try { localStorage.removeItem(SAVE_KEY); } catch (_e) {}
+        save = structuredCloneSafe(DEFAULT_SAVE);
+        persistSave();
+        applyAtmosphere();
+        renderAchievements();
+        updateCareerSummary();
+        showToast('LocalStorage progress reset');
+      });
+
+      document.getElementById('btn-env-cycle').addEventListener('click', () => {
+        const tods = ['day', 'sunset', 'night'];
+        const weathers = ['clear', 'storm', 'fog'];
+        const nextTod = tods[(tods.indexOf(save.settings.tod) + 1) % tods.length];
+        save.settings.tod = nextTod;
+        if (nextTod === 'sunset') {
+          save.settings.weather = weathers[(weathers.indexOf(save.settings.weather) + 1) % weathers.length];
+        }
+        persistSave();
+        applyAtmosphere();
+        showToast(`Sky: ${save.settings.tod.toUpperCase()} · Weather: ${save.settings.weather.toUpperCase()}`);
+      });
+
+      document.getElementById('btn-pause').addEventListener('click', togglePause);
+      document.getElementById('pause-resume').addEventListener('click', togglePause);
+      document.getElementById('pause-restart').addEventListener('click', () => {
+        audio.playClick();
+        launchFlight();
+      });
+      document.getElementById('pause-menu').addEventListener('click', () => {
+        audio.playClick();
+        flightState.active = false;
+        flightState.paused = false;
+        if (aircraftRig) scene.remove(aircraftRig.mesh);
+        clearEntities();
+        setOverlayScreen('main');
+      });
+
+      window.addEventListener('resize', () => {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        if (flightState.active && !flightState.paused) {
+          document.getElementById('touch-controls').style.display = shouldShowTouch() ? 'block' : 'none';
+        }
+      });
+
+      applyAtmosphere();
+      setOverlayScreen('main');
+    })();
+  </script>
+</body>
+</html>
