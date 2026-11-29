@@ -1,0 +1,2061 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Alone in the Shadow Manor — 3D Survival Horror</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --gold: #facc15;
+      --gold-dim: rgba(250, 204, 21, 0.2);
+      --crimson: #ef4444;
+      --crimson-dark: #991b1b;
+      --cyan: #38bdf8;
+      --emerald: #22c55e;
+      --violet: #a855f7;
+      --ink: #07060b;
+      --panel: rgba(13, 10, 22, 0.88);
+      --panel-solid: #120e1d;
+      --border: rgba(226, 212, 180, 0.24);
+      --text: #f8f5ee;
+      --muted: #a8a090;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ink);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    h1, h2, h3, .gothic {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 18%, #1e152d 0%, var(--ink) 78%);
+    }
+
+    canvas#game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Horror Vignette never blocks pointer events */
+    #vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(circle at center, transparent 45%, rgba(20, 4, 10, 0.58) 84%, rgba(6, 1, 4, 0.92) 100%);
+      opacity: 0.45;
+      transition: opacity 0.2s ease;
+    }
+
+    /* Top Survival HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(8px, env(safe-area-inset-top, 8px)) 10px 6px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .vitals-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: clamp(122px, 28vw, 210px);
+    }
+
+    .vital-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .vital-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .vital-top strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    .fill-hp { background: linear-gradient(90deg, #991b1b, #ef4444); }
+    .fill-san { background: linear-gradient(90deg, #4f46e5, #a855f7); }
+    .fill-oil { background: linear-gradient(90deg, #b45309, #facc15); }
+    .fill-stm { background: linear-gradient(90deg, #0284c7, #22d3ee); }
+
+    .center-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      max-width: 360px;
+    }
+
+    .wing-tag {
+      background: var(--panel);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-align: center;
+    }
+
+    .obj-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      line-height: 1.3;
+      width: 100%;
+    }
+
+    .right-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      pointer-events: auto;
+    }
+
+    .hud-btns {
+      display: flex;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .mini-btn:active {
+      transform: scale(0.94);
+      border-color: var(--gold);
+    }
+
+    .sigil-pill {
+      background: var(--panel);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    /* Context Prompt */
+    #interact-prompt {
+      position: absolute;
+      bottom: max(168px, 24vh);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 11, 22, 0.95);
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      z-index: 14;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 13;
+      display: none;
+    }
+
+    #joy-zone {
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      left: max(14px, env(safe-area-inset-left, 14px));
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(16, 12, 26, 0.72) 78%);
+      border: 2px solid rgba(250, 204, 21, 0.38);
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    #joy-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 48px;
+      height: 48px;
+      margin: -24px 0 0 -24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fef9c3, var(--gold) 65%, #854d0e 100%);
+      border: 2px solid #fffbeb;
+      pointer-events: none;
+    }
+
+    #action-pad {
+      position: absolute;
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      right: max(12px, env(safe-area-inset-right, 12px));
+      width: 218px;
+      height: 142px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .act-btn {
+      position: absolute;
+      border-radius: 13px;
+      font-weight: 900;
+      font-size: 10.5px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+      background: rgba(18, 14, 30, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .act-btn:active, .act-btn.active {
+      transform: scale(0.93);
+      filter: brightness(1.28);
+    }
+
+    #btn-search {
+      top: 0;
+      left: 0;
+      width: 104px;
+      height: 42px;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.92), rgba(161, 98, 7, 0.92));
+      color: #09070d;
+      border-color: #fef08a;
+    }
+
+    #btn-flare {
+      top: 0;
+      right: 0;
+      width: 106px;
+      height: 42px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.9), rgba(153, 27, 27, 0.92));
+      border-color: #fca5a5;
+    }
+
+    #btn-lantern {
+      bottom: 0;
+      left: 0;
+      width: 68px;
+      height: 42px;
+      background: rgba(120, 53, 15, 0.86);
+      border-color: #fde047;
+    }
+
+    #btn-sprint {
+      bottom: 0;
+      left: 74px;
+      width: 70px;
+      height: 42px;
+      background: rgba(30, 58, 138, 0.86);
+      border-color: #93c5fd;
+    }
+
+    #btn-cam {
+      bottom: 0;
+      right: 0;
+      width: 66px;
+      height: 42px;
+      background: rgba(55, 43, 82, 0.9);
+    }
+
+    /* Fullscreen Menu & Modal Screens */
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 14px 28px;
+      background: radial-gradient(circle at 50% 15%, rgba(36, 23, 56, 0.94), rgba(7, 6, 11, 0.98));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .hero-title {
+      font-size: clamp(22px, 5.4vw, 48px);
+      font-weight: 900;
+      line-height: 1.12;
+      text-align: center;
+      color: var(--text);
+      text-shadow: 0 4px 24px rgba(250, 204, 21, 0.25);
+    }
+
+    .hero-title span {
+      display: block;
+      color: var(--gold);
+    }
+
+    .hero-sub {
+      font-size: clamp(10.5px, 1.9vw, 13px);
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 6px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .menu-btn {
+      width: 100%;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s, filter 0.12s;
+      text-align: center;
+    }
+
+    .menu-btn:active {
+      transform: scale(0.97);
+      filter: brightness(1.12);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #facc15, #ca8a04);
+      border: 1px solid #fef08a;
+      color: #09070d;
+      box-shadow: 0 6px 20px rgba(202, 138, 4, 0.32);
+    }
+
+    .btn-crimson {
+      background: linear-gradient(180deg, #dc2626, #991b1b);
+      border: 1px solid #fca5a5;
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.28);
+    }
+
+    .btn-surface {
+      background: rgba(21, 17, 34, 0.94);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .cards-wrap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 820px;
+      margin: 10px 0 14px;
+    }
+
+    .pick-card {
+      background: var(--panel-solid);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      transition: transform 0.1s, border-color 0.12s;
+    }
+
+    .pick-card.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .pick-card.locked {
+      opacity: 0.65;
+    }
+
+    .pill-tag {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--gold-dim);
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .pick-title { font-size: 14px; font-weight: 900; color: var(--text); }
+    .pick-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+    .mini-stats { font-size: 10.5px; color: #ddd6c7; display: grid; gap: 4px; }
+    .mini-track { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .mini-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold), #ef4444); }
+
+    .dossier-box {
+      width: 100%;
+      max-width: 720px;
+      max-height: 70vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 15px 17px;
+      margin: 10px 0 14px;
+    }
+
+    .dossier-box h3 {
+      font-size: 13.5px;
+      color: var(--gold);
+      margin: 11px 0 4px;
+      text-transform: uppercase;
+    }
+
+    .dossier-box h3:first-child { margin-top: 0; }
+    .dossier-box p, .dossier-box li { font-size: 12.5px; color: #e2dbd0; line-height: 1.5; }
+    .dossier-box ul { padding-left: 18px; }
+
+    .setting-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    select, input[type="range"] {
+      background: #09070e;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-family: inherit;
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .stats-row strong { color: var(--gold); }
+
+    #toast {
+      position: absolute;
+      top: max(68px, 11vh);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(14, 11, 23, 0.96);
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 11.5px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      z-index: 40;
+      pointer-events: none;
+      text-align: center;
+      max-width: 90vw;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <div id="vignette"></div>
+
+    <!-- Survival HUD -->
+    <div id="hud">
+      <div class="vitals-col">
+        <div class="vital-box">
+          <div class="vital-top"><span>Vitality</span><strong id="val-hp">100</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-hp" id="bar-hp" style="width:100%"></div></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-top"><span>Sanity</span><strong id="val-san">100</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-san" id="bar-san" style="width:100%"></div></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-top"><span>Oil</span><strong id="val-oil">100%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-oil" id="bar-oil" style="width:100%"></div></div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-top"><span>Stamina</span><strong id="val-stm">100</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-stm" id="bar-stm" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="center-hud">
+        <div class="wing-tag" id="hud-wing">BLACKWOOD MANOR · FOYER</div>
+        <div class="obj-card" id="hud-obj">Claim 3 Ritual Sigils & banish the Manor Warden</div>
+      </div>
+
+      <div class="right-hud">
+        <div class="hud-btns">
+          <button type="button" class="mini-btn" id="btn-hud-storm">STORM</button>
+          <button type="button" class="mini-btn" id="btn-hud-pause">PAUSE</button>
+        </div>
+        <div class="sigil-pill" id="hud-counters">SIGILS: 0/3 · FLARES: 6</div>
+      </div>
+    </div>
+
+    <div id="interact-prompt">Tap SEARCH or press E</div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls">
+      <div id="joy-zone"><div id="joy-knob"></div></div>
+      <div id="action-pad">
+        <button type="button" class="act-btn" id="btn-search">SEARCH</button>
+        <button type="button" class="act-btn" id="btn-flare">FLARE</button>
+        <button type="button" class="act-btn" id="btn-lantern">LANTERN</button>
+        <button type="button" class="act-btn" id="btn-sprint">SPRINT</button>
+        <button type="button" class="act-btn" id="btn-cam">CAM</button>
+      </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="screen-main" class="screen">
+      <h1 class="hero-title">ALONE IN THE <span>SHADOW MANOR</span></h1>
+      <div class="hero-sub">Blackwood Estate · 3D Survival Horror</div>
+
+      <div class="menu-list">
+        <button type="button" class="menu-btn btn-gold" id="btn-enter-manor">Enter Blackwood Manor</button>
+        <button type="button" class="menu-btn btn-crimson" id="btn-open-inv">Investigators & Difficulty</button>
+        <button type="button" class="menu-btn btn-surface" id="btn-open-wings">Estate Wings & Cases</button>
+        <button type="button" class="menu-btn btn-surface" id="btn-open-gdd">GDD & Studio Dossier</button>
+        <button type="button" class="menu-btn btn-surface" id="btn-open-ach">Achievements & Save</button>
+        <button type="button" class="menu-btn btn-surface" id="btn-open-settings">Settings & Controls</button>
+      </div>
+
+      <div class="stats-row" id="home-stats"></div>
+    </div>
+
+    <!-- Investigators & Difficulty -->
+    <div id="screen-inv" class="screen hidden">
+      <h2 style="font-size:20px;font-weight:900;color:var(--gold);">INVESTIGATORS & DIFFICULTY</h2>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:3px;text-align:center;">Choose your archetype and stalker intensity</p>
+      <div class="cards-wrap" id="inv-list"></div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+        <label for="diff-select" style="font-size:11.5px;font-weight:800;color:var(--muted);">DIFFICULTY:</label>
+        <select id="diff-select">
+          <option value="rookie">Rookie</option>
+          <option value="investigator" selected>Investigator</option>
+          <option value="nightmare">Nightmare</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:10px;width:100%;max-width:360px;">
+        <button type="button" class="menu-btn btn-surface" data-nav="main">Back</button>
+        <button type="button" class="menu-btn btn-gold" id="btn-inv-next">Wings →</button>
+      </div>
+    </div>
+
+    <!-- Estate Wings -->
+    <div id="screen-wings" class="screen hidden">
+      <h2 style="font-size:20px;font-weight:900;color:var(--gold);">ESTATE WINGS & CASES</h2>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:3px;text-align:center;">Select entry wing across Blackwood Manor</p>
+      <div class="cards-wrap" id="wing-list"></div>
+
+      <div style="display:flex;gap:10px;width:100%;max-width:360px;">
+        <button type="button" class="menu-btn btn-surface" data-nav="main">Back</button>
+        <button type="button" class="menu-btn btn-gold" id="btn-wing-start">Enter Manor</button>
+      </div>
+    </div>
+
+    <!-- GDD & Studio Dossier -->
+    <div id="screen-gdd" class="screen hidden">
+      <h2 style="font-size:18px;font-weight:900;color:var(--gold);">GDD & STUDIO DOSSIER</h2>
+      <div class="dossier-box" id="gdd-content"></div>
+      <button type="button" class="menu-btn btn-gold" style="max-width:320px;" data-nav="main">Back to Menu</button>
+    </div>
+
+    <!-- Achievements & Save -->
+    <div id="screen-ach" class="screen hidden">
+      <h2 style="font-size:18px;font-weight:900;color:var(--gold);">ACHIEVEMENTS & SAVE</h2>
+      <div class="dossier-box" id="ach-content"></div>
+      <div style="display:flex;gap:10px;width:100%;max-width:380px;">
+        <button type="button" class="menu-btn btn-crimson" id="btn-reset-save">Reset Save</button>
+        <button type="button" class="menu-btn btn-surface" data-nav="main">Back</button>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="screen-settings" class="screen hidden">
+      <h2 style="font-size:18px;font-weight:900;color:var(--gold);">SETTINGS & CONTROLS</h2>
+      <div class="dossier-box">
+        <div class="setting-item">
+          <span>Touch Controls</span>
+          <select id="opt-touch">
+            <option value="auto">Auto (Mobile / Touch)</option>
+            <option value="on">Always Show</option>
+            <option value="off">Hide</option>
+          </select>
+        </div>
+        <div class="setting-item">
+          <span>Camera View</span>
+          <select id="opt-cam">
+            <option value="0">Gothic Tracking</option>
+            <option value="1">Close Chase</option>
+          </select>
+        </div>
+        <div class="setting-item">
+          <span>Storm Atmosphere</span>
+          <select id="opt-storm">
+            <option value="normal">Rolling Storm</option>
+            <option value="heavy">Heavy Tempest</option>
+            <option value="calm">Candlelit Mist</option>
+          </select>
+        </div>
+        <div class="setting-item">
+          <span>Audio Volume</span>
+          <input type="range" id="opt-vol" min="0" max="1" step="0.05" value="0.6" />
+        </div>
+        <p style="font-size:11.5px;color:var(--muted);margin-top:10px;">
+          <strong>Desktop Keys:</strong> WASD / Arrows = Move & Turn · Shift = Sprint · E / Enter = Search · Space / X = Flare · F = Lantern · V = Cam · P = Pause. Also swipe on canvas to turn!
+        </p>
+      </div>
+      <button type="button" class="menu-btn btn-gold" style="max-width:320px;" id="btn-save-settings">Save & Apply</button>
+    </div>
+
+    <!-- Pause / Victory / Game Over Screen -->
+    <div id="screen-end" class="screen hidden">
+      <h2 id="end-heading" style="font-size:24px;font-weight:900;color:var(--gold);text-align:center;">PAUSED</h2>
+      <p id="end-body" style="font-size:12.5px;color:#e5dfd3;margin:8px 0 16px;text-align:center;max-width:400px;line-height:1.5;"></p>
+      <div class="menu-list" style="max-width:360px;">
+        <button type="button" class="menu-btn btn-gold" id="btn-end-resume">Resume</button>
+        <button type="button" class="menu-btn btn-crimson" id="btn-end-restart">Restart</button>
+        <button type="button" class="menu-btn btn-surface" id="btn-end-menu">Main Menu</button>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         1. DATA, PERSISTENCE & ACHIEVEMENTS
+         ===================================================================== */
+      const STORAGE_KEY = 'alone_shadow_manor_v2';
+
+      const DEFAULT_DATA = {
+        bestScore: 0,
+        escapes: 0,
+        unlockedHunter: false,
+        selectedInv: 'julian',
+        selectedWing: 'foyer',
+        difficulty: 'investigator',
+        achievements: {},
+        settings: {
+          touchMode: 'auto',
+          camMode: 0,
+          stormMode: 'normal',
+          volume: 0.6
+        }
+      };
+
+      function deepCopy(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return deepCopy(DEFAULT_DATA);
+          const parsed = JSON.parse(raw);
+          return {
+            ...deepCopy(DEFAULT_DATA),
+            ...parsed,
+            achievements: { ...(parsed.achievements || {}) },
+            settings: { ...deepCopy(DEFAULT_DATA.settings), ...(parsed.settings || {}) }
+          };
+        } catch (_e) {
+          return deepCopy(DEFAULT_DATA);
+        }
+      }
+
+      let data = loadData();
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (_e) {}
+      }
+
+      let toastTimer = null;
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function unlockAch(id, label) {
+        if (!data.achievements[id]) {
+          data.achievements[id] = true;
+          saveData();
+          toast('ACHIEVEMENT UNLOCKED: ' + label);
+        }
+      }
+
+      const INVESTIGATORS = [
+        {
+          id: 'julian',
+          name: 'Julian Vance',
+          role: 'Occult Detective',
+          speed: 7.6,
+          hp: 110,
+          san: 115,
+          oilDrain: 0.85,
+          flareDmg: 45,
+          coat: 0x3b2f2f,
+          lantern: 0xffb703,
+          stats: { resolve: 86, agility: 74, power: 78 },
+          desc: 'Steady-nerved detective with balanced stamina, oil economy & flare firepower.'
+        },
+        {
+          id: 'clara',
+          name: 'Dr. Clara Thorne',
+          role: 'Parapsychologist',
+          speed: 8.2,
+          hp: 95,
+          san: 130,
+          oilDrain: 0.7,
+          flareDmg: 38,
+          coat: 0x312e81,
+          lantern: 0x38bdf8,
+          stats: { resolve: 98, agility: 85, power: 64 },
+          desc: 'Sharp researcher who resists sanity drain and conserves lantern oil.'
+        },
+        {
+          id: 'gideon',
+          name: 'Gideon Mercer',
+          role: 'Night Watchman',
+          speed: 7.9,
+          hp: 125,
+          san: 95,
+          oilDrain: 1.0,
+          flareDmg: 56,
+          coat: 0x1e3a2f,
+          lantern: 0xf97316,
+          stats: { resolve: 68, agility: 78, power: 92 },
+          desc: 'Rugged watchman with high vitality and extra-potent distress flares.'
+        },
+        {
+          id: 'vespera',
+          name: 'Vespera Kane',
+          role: 'Shadow Hunter',
+          speed: 8.8,
+          hp: 120,
+          san: 125,
+          oilDrain: 0.65,
+          flareDmg: 66,
+          coat: 0x581c87,
+          lantern: 0xe879f9,
+          req: 'Escape Blackwood Manor or score 1,000+ PTS',
+          stats: { resolve: 95, agility: 96, power: 98 },
+          desc: 'Unlocked relic hunter with swift movement, violet ward-light & heavy flares.'
+        }
+      ];
+
+      const WINGS = [
+        {
+          id: 'foyer',
+          name: 'Grand Foyer',
+          tag: 'Entry Wing',
+          spawn: { x: 0, z: 24 },
+          desc: 'Start near the crimson runner and explore the Archive, Clockwork Hall & Crypt.'
+        },
+        {
+          id: 'library',
+          name: 'Candlelit Archive',
+          tag: 'West Wing',
+          spawn: { x: -24, z: -6 },
+          desc: 'Begin beside tall oak shelves and lore notes where a Wraith Stalker prowls.'
+        },
+        {
+          id: 'clockwork',
+          name: 'Clockwork Gallery',
+          tag: 'East Wing',
+          spawn: { x: 24, z: -6 },
+          desc: 'Enter near the brass pendulum tower guarded by a Candelabra Fiend.'
+        },
+        {
+          id: 'crypt',
+          name: 'Sunken Ritual Crypt',
+          tag: 'North Sanctum',
+          spawn: { x: 0, z: -30 },
+          desc: 'Step close to the stone pillars and the Manor Warden boss.'
+        }
+      ];
+
+      const ACH_LIST = [
+        { id: 'clue', name: 'Archivist', desc: 'Inspect a clue inside Blackwood Manor.' },
+        { id: 'sigil', name: 'Seal Breaker', desc: 'Claim at least one Ritual Sigil.' },
+        { id: 'banish', name: 'Beacon of Light', desc: 'Hit an entity with a flare.' },
+        { id: 'escape', name: 'Dawn Survivor', desc: 'Collect all 3 Sigils and banish the Manor Warden.' },
+        { id: 'hunter', name: 'Shadow Hunter', desc: 'Unlock Vespera Kane.' }
+      ];
+
+      const GDD_HTML = `
+        <h3>1. Game Design Document — Alone in the Shadow Manor</h3>
+        <p><strong>Premise:</strong> Investigate <em>Blackwood Manor</em> during a storm, recover 3 <em>Ritual Sigils</em>, manage lantern oil, sanity, stamina, and flare ammo, and banish the <em>Manor Warden</em>.</p>
+        <h3>2. Controls & Mobile Usability</h3>
+        <ul>
+          <li><strong>Mobile Touch:</strong> Left analog stick steers & moves; right buttons trigger <code>SEARCH</code>, <code>FLARE</code>, <code>LANTERN</code>, <code>SPRINT</code>, and <code>CAM</code>; swiping across the open view also turns the camera.</li>
+          <li><strong>Desktop:</strong> <code>WASD</code> / Arrow keys move & turn, <code>Shift</code> sprints, <code>E</code> searches, <code>Space</code> fires flares, <code>F</code> toggles lantern, <code>V</code> switches camera, <code>P</code> pauses.</li>
+        </ul>
+        <h3>3. Resilience & Architecture</h3>
+        <p>Built as a zero-backend single HTML file using Three.js when available (with automatic 2D Canvas fallback if offline/WebGL-blocked), Web Audio API procedural sound, and <code>localStorage</code> save/reset.</p>
+      `;
+
+      /* =====================================================================
+         2. PROCEDURAL WEB AUDIO ENGINE
+         ===================================================================== */
+      class SoundSystem {
+        constructor() {
+          this.ctx = null;
+          this.osc = null;
+          this.gain = null;
+          this.ready = false;
+        }
+
+        init() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              this.ctx = new AC();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            if (this.ctx && !this.ready) {
+              this.ready = true;
+              this.osc = this.ctx.createOscillator();
+              this.osc.type = 'sawtooth';
+              this.osc.frequency.value = 54;
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.value = 150;
+              this.gain = this.ctx.createGain();
+              this.gain.gain.value = 0.0001;
+              this.osc.connect(filter);
+              filter.connect(this.gain);
+              this.gain.connect(this.ctx.destination);
+              this.osc.start();
+            }
+          } catch (_e) {}
+        }
+
+        setDrone(active, danger = 0) {
+          if (!this.ctx || !this.ready || !this.gain) return;
+          try {
+            const now = this.ctx.currentTime;
+            const vol = data.settings.volume;
+            if (!active || vol <= 0.01) {
+              this.gain.gain.setTargetAtTime(0.0001, now, 0.1);
+              return;
+            }
+            this.osc.frequency.setTargetAtTime(52 + danger * 16, now, 0.15);
+            this.gain.gain.setTargetAtTime(Math.min(0.11, (0.03 + danger * 0.04) * vol), now, 0.12);
+          } catch (_e) {}
+        }
+
+        beep(freqStart, freqEnd, dur, type = 'sine', amp = 0.12) {
+          this.init();
+          if (!this.ctx || data.settings.volume <= 0.01) return;
+          try {
+            const now = this.ctx.currentTime;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(freqStart, now);
+            o.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), now + dur);
+            g.gain.setValueAtTime(amp * data.settings.volume, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            o.connect(g);
+            g.connect(this.ctx.destination);
+            o.start(now);
+            o.stop(now + dur + 0.01);
+          } catch (_e) {}
+        }
+
+        click() { this.beep(540, 760, 0.06, 'sine', 0.1); }
+        step(fast) { this.beep(fast ? 130 : 92, 42, 0.07, 'triangle', fast ? 0.1 : 0.06); }
+        flare() { this.beep(360, 70, 0.2, 'sawtooth', 0.18); }
+        pickup() { this.beep(620, 920, 0.24, 'sine', 0.15); }
+        hurt() { this.beep(150, 45, 0.26, 'sawtooth', 0.22); }
+      }
+
+      const sfx = new SoundSystem();
+
+      /* =====================================================================
+         3. RENDERER (THREE.JS WITH AUTOMATIC 2D CANVAS FALLBACK)
+         ===================================================================== */
+      const canvas = document.getElementById('game-canvas');
+      let useThree = false;
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let fog = null;
+      let moonLight = null;
+      let manorGroup = null;
+      let entityGroup = null;
+      let playerMesh = null;
+      let lanternPoint = null;
+      const sconceLights = [];
+      const wallBoxes = [];
+
+      function buildWallsAndManor3D() {
+        while (manorGroup.children.length > 0) manorGroup.remove(manorGroup.children[0]);
+        wallBoxes.length = 0;
+        sconceLights.length = 0;
+
+        const floor = new THREE.Mesh(
+          new THREE.BoxGeometry(82, 0.6, 92),
+          new THREE.MeshStandardMaterial({ color: 0x2a1d17, roughness: 0.85 })
+        );
+        floor.position.set(0, -0.3, -4);
+        floor.receiveShadow = true;
+        manorGroup.add(floor);
+
+        const carpet = new THREE.Mesh(
+          new THREE.BoxGeometry(5.0, 0.08, 60),
+          new THREE.MeshStandardMaterial({ color: 0x6d151d, roughness: 0.9 })
+        );
+        carpet.position.set(0, 0.04, 2);
+        manorGroup.add(carpet);
+
+        function wall(x, z, w, d, h = 6.5, color = 0x282134) {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+          );
+          m.position.set(x, h / 2, z);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          manorGroup.add(m);
+          wallBoxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+        }
+
+        // Perimeter
+        wall(0, -47, 82, 2, 7.5);
+        wall(0, 39, 82, 2, 7.5);
+        wall(-39, -4, 2, 88, 7.5);
+        wall(39, -4, 2, 88, 7.5);
+
+        // Wing partitions with open passages
+        wall(-12, -26, 2, 24, 6.5);
+        wall(-12, 16, 2, 22, 6.5);
+        wall(12, -26, 2, 24, 6.5);
+        wall(12, 16, 2, 22, 6.5);
+        wall(-24, -22, 22, 2, 6.5);
+        wall(24, -22, 22, 2, 6.5);
+
+        // Bookcases, clock tower & crypt pillars
+        wall(-27, -10, 2.4, 8.2, 4.4, 0x3e2418);
+        wall(25, -8, 3.4, 3.4, 6.2, 0x4c3518);
+        wall(-10, -35, 3.0, 3.0, 6.8, 0x343040);
+        wall(10, -35, 3.0, 3.0, 6.8, 0x343040);
+
+        [
+          [0, 3.5, 22, 0xffb703, 1.6],
+          [-24, 3.5, -6, 0xff9e2c, 1.5],
+          [24, 3.5, -6, 0x38bdf8, 1.4],
+          [0, 3.8, -34, 0xc084fc, 1.8]
+        ].forEach(([lx, ly, lz, col, inten]) => {
+          const pt = new THREE.PointLight(col, inten, 18, 1.5);
+          pt.position.set(lx, ly, lz);
+          manorGroup.add(pt);
+          sconceLights.push({ pt, base: inten, ph: Math.random() * 6 });
+        });
+      }
+
+      try {
+        if (window.THREE && typeof window.THREE.WebGLRenderer === 'function') {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.shadowMap.enabled = true;
+          scene = new THREE.Scene();
+          fog = new THREE.FogExp2(0x130e1e, 0.022);
+          scene.fog = fog;
+          renderer.setClearColor(0x09070f);
+
+          camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 140);
+          scene.add(new THREE.AmbientLight(0x564e78, 0.78));
+          moonLight = new THREE.DirectionalLight(0x9bb0ff, 0.7);
+          moonLight.position.set(16, 34, 20);
+          scene.add(moonLight);
+
+          manorGroup = new THREE.Group();
+          entityGroup = new THREE.Group();
+          scene.add(manorGroup, entityGroup);
+          buildWallsAndManor3D();
+          useThree = true;
+        }
+      } catch (_err) {
+        useThree = false;
+      }
+
+      /* =====================================================================
+         4. GAMEPLAY STATE, ENTITIES & WORLD POPULATION
+         ===================================================================== */
+      const game = {
+        screen: 'main', // main, inv, wings, gdd, ach, settings, end, playing
+        paused: false,
+        spec: INVESTIGATORS[0],
+        wing: WINGS[0],
+        pos: { x: 0, z: 24 },
+        yaw: 0,
+        hp: 110,
+        maxHp: 110,
+        san: 115,
+        maxSan: 115,
+        oil: 100,
+        stm: 100,
+        lanternOn: true,
+        flares: 6,
+        sigils: 0,
+        score: 0,
+        fireCd: 0,
+        stepTimer: 0,
+        tick: 0
+      };
+
+      const monsters = [];
+      const items = [];
+      const flares = [];
+      const sparks = [];
+
+      function clearEntities() {
+        if (useThree && entityGroup) {
+          while (entityGroup.children.length > 0) entityGroup.remove(entityGroup.children[0]);
+          if (playerMesh) {
+            scene.remove(playerMesh);
+            playerMesh = null;
+            lanternPoint = null;
+          }
+        }
+        monsters.length = 0;
+        items.length = 0;
+        flares.length = 0;
+        sparks.length = 0;
+      }
+
+      function createPlayer3D(spec) {
+        if (!useThree) return;
+        const grp = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.7, 1.75, 12),
+          new THREE.MeshStandardMaterial({ color: spec.coat, roughness: 0.75 })
+        );
+        body.position.y = 1.05;
+        grp.add(body);
+
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.35, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xe7bfa0, roughness: 0.65 })
+        );
+        head.position.y = 2.12;
+        grp.add(head);
+
+        const bulb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.24, 0),
+          new THREE.MeshBasicMaterial({ color: spec.lantern })
+        );
+        bulb.position.set(0.55, 1.25, -0.45);
+        grp.add(bulb);
+
+        lanternPoint = new THREE.PointLight(spec.lantern, 2.7, 22, 1.4);
+        lanternPoint.position.set(0.6, 1.35, -0.55);
+        grp.add(lanternPoint);
+
+        grp.userData.bulb = bulb;
+        scene.add(grp);
+        playerMesh = grp;
+      }
+
+      function addItem(kind, x, z, label, note = null) {
+        let mesh = null;
+        if (useThree) {
+          const geo = kind === 'sigil'
+            ? new THREE.OctahedronGeometry(0.62, 0)
+            : kind === 'clue'
+              ? new THREE.BoxGeometry(0.85, 0.24, 0.65)
+              : new THREE.CylinderGeometry(0.32, 0.32, 0.72, 10);
+          const col = kind === 'sigil' ? 0xfacc15 : kind === 'clue' ? 0xfef3c7 : kind === 'oil' ? 0xf59e0b : kind === 'tonic' ? 0x22c55e : 0xef4444;
+          mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }));
+          mesh.position.set(x, kind === 'sigil' ? 1.15 : 0.75, z);
+          entityGroup.add(mesh);
+        }
+        items.push({ kind, x, z, label, note, mesh, done: false });
+      }
+
+      function addMonster(kind, x, z, hp) {
+        let mesh = null;
+        if (useThree) {
+          const r = kind === 'warden' ? 1.25 : 0.65;
+          const h = kind === 'warden' ? 3.5 : 2.0;
+          const col = kind === 'warden' ? 0x581c87 : kind === 'candelabra' ? 0xea580c : 0x4338ca;
+          mesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(r * 0.7, r, h, 10),
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 })
+          );
+          mesh.position.set(x, h / 2, z);
+          entityGroup.add(mesh);
+        }
+        monsters.push({ kind, x, z, homeX: x, homeZ: z, hp, stun: 0, cd: 0, ang: Math.random() * 6.28, mesh });
+      }
+
+      function addSparks(x, y, z, colorHex) {
+        if (!useThree) return;
+        for (let i = 0; i < 10; i++) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: colorHex }));
+          m.position.set(x, y, z);
+          entityGroup.add(m);
+          sparks.push({
+            m,
+            vx: (Math.random() - 0.5) * 8,
+            vy: 2 + Math.random() * 4,
+            vz: (Math.random() - 0.5) * 8,
+            life: 0.5
+          });
+        }
+      }
+
+      function populateManor() {
+        clearEntities();
+        const mult = game.difficulty === 'rookie' ? 0.7 : game.difficulty === 'nightmare' ? 1.4 : 1.0;
+
+        addItem('sigil', -27, -13, 'Claim West Archive Sigil');
+        addItem('sigil', 27, -13, 'Claim East Clockwork Sigil');
+        addItem('sigil', 0, -40, 'Claim Crypt Altar Sigil');
+
+        addItem('clue', -18, 6, 'Read Caretaker Journal', 'Journal: "Three sigils bind the Warden in the North Crypt. Flares stun dark stalkers."');
+        addItem('clue', 18, 6, 'Inspect Brass Ledger', 'Ledger: "Oil flasks and tonics sit near the side wings."');
+        addItem('clue', 0, -16, 'Read Crypt Stone', 'Inscription: "Keep your lantern lit or sanity slips away."');
+
+        addItem('oil', -25, 10, 'Take Lantern Oil (+45%)');
+        addItem('oil', 25, 10, 'Take Lantern Oil (+45%)');
+        addItem('tonic', -18, -15, 'Drink Tonic (+HP & +SAN)');
+        addItem('ammo', 18, -15, 'Take Flare Shells (+3)');
+
+        addMonster('wraith', -22, -3, Math.round(65 * mult));
+        addMonster('candelabra', 22, -3, Math.round(80 * mult));
+        addMonster('warden', 0, -33, Math.round(150 * mult));
+      }
+
+      function applyStorm() {
+        if (!useThree || !fog || !moonLight) return;
+        const mode = data.settings.stormMode;
+        if (mode === 'heavy') {
+          fog.density = 0.032;
+          moonLight.intensity = 0.45;
+        } else if (mode === 'calm') {
+          fog.density = 0.015;
+          moonLight.intensity = 0.82;
+        } else {
+          fog.density = 0.022;
+          moonLight.intensity = 0.68;
+        }
+      }
+
+      function startManor() {
+        sfx.init();
+        sfx.click();
+
+        const spec = INVESTIGATORS.find((i) => i.id === data.selectedInv) || INVESTIGATORS[0];
+        const wing = WINGS.find((w) => w.id === data.selectedWing) || WINGS[0];
+
+        if (spec.req && !data.unlockedHunter && spec.id === 'vespera') {
+          toast('Locked: ' + spec.req);
+          return;
+        }
+
+        game.spec = spec;
+        game.wing = wing;
+        game.difficulty = data.difficulty;
+        game.pos.x = wing.spawn.x;
+        game.pos.z = wing.spawn.z;
+        game.yaw = 0;
+        game.maxHp = spec.hp;
+        game.hp = spec.hp;
+        game.maxSan = spec.san;
+        game.san = spec.san;
+        game.oil = 100;
+        game.stm = 100;
+        game.lanternOn = true;
+        game.flares = 6;
+        game.sigils = 0;
+        game.score = 0;
+        game.fireCd = 0;
+        game.paused = false;
+
+        createPlayer3D(spec);
+        populateManor();
+        applyStorm();
+        showScreen('playing');
+        toast(`${spec.name} — ${wing.name}`);
+      }
+
+      function doSearch() {
+        if (game.screen !== 'playing' || game.paused) return;
+        let target = null;
+        let best = 3.4;
+        for (const it of items) {
+          if (it.done) continue;
+          const d = Math.hypot(it.x - game.pos.x, it.z - game.pos.z);
+          if (d < best) { best = d; target = it; }
+        }
+        if (!target) {
+          toast('Nothing nearby to search');
+          return;
+        }
+        target.done = true;
+        if (useThree && target.mesh && entityGroup) entityGroup.remove(target.mesh);
+
+        if (target.kind === 'sigil') {
+          game.sigils += 1;
+          game.score += 350;
+          sfx.pickup();
+          addSparks(target.x, 1.2, target.z, 0xfacc15);
+          unlockAch('sigil', 'Seal Breaker');
+          toast(`Ritual Sigil Claimed (${game.sigils}/3)! +350 PTS`);
+        } else if (target.kind === 'clue') {
+          game.san = Math.min(game.maxSan, game.san + 15);
+          game.score += 120;
+          sfx.pickup();
+          unlockAch('clue', 'Archivist');
+          toast(target.note || 'Clue recorded');
+        } else if (target.kind === 'oil') {
+          game.oil = Math.min(100, game.oil + 45);
+          sfx.pickup();
+          toast('Lantern Oil +45%');
+        } else if (target.kind === 'tonic') {
+          game.hp = Math.min(game.maxHp, game.hp + 35);
+          game.san = Math.min(game.maxSan, game.san + 30);
+          sfx.pickup();
+          toast('Vitality & Sanity restored');
+        } else if (target.kind === 'ammo') {
+          game.flares += 3;
+          sfx.pickup();
+          toast('+3 Flare Shells');
+        }
+      }
+
+      function doFlare() {
+        if (game.screen !== 'playing' || game.paused || game.fireCd > 0) return;
+        if (game.flares <= 0) {
+          toast('No flares left! Search rooms for Flare Shells.');
+          return;
+        }
+        game.flares -= 1;
+        game.fireCd = 0.34;
+        sfx.flare();
+
+        const dx = -Math.sin(game.yaw);
+        const dz = -Math.cos(game.yaw);
+        let mesh = null;
+        if (useThree && entityGroup) {
+          mesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+          mesh.position.set(game.pos.x + dx * 0.9, 1.35, game.pos.z + dz * 0.9);
+          entityGroup.add(mesh);
+        }
+        flares.push({
+          x: game.pos.x + dx * 0.9,
+          z: game.pos.z + dz * 0.9,
+          vx: dx * 28,
+          vz: dz * 28,
+          life: 1.3,
+          mesh
+        });
+      }
+
+      /* =====================================================================
+         5. CONTROLS (ANALOG JOYSTICK, ACTION BUTTONS, SWIPE & KEYBOARD)
+         ===================================================================== */
+      const joyZone = document.getElementById('joy-zone');
+      const joyKnob = document.getElementById('joy-knob');
+      const ctrl = { jx: 0, jy: 0, sprint: false, keys: {} };
+      let joyId = null;
+      let swipeId = null;
+      let swipeLastX = 0;
+
+      function updateJoy(cx, cy) {
+        const rect = joyZone.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        const midY = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.38;
+        let dx = cx - midX;
+        let dy = cy - midY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        ctrl.jx = dx / maxR;
+        ctrl.jy = dy / maxR;
+      }
+
+      function clearJoy() {
+        joyId = null;
+        ctrl.jx = 0;
+        ctrl.jy = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      joyZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        sfx.init();
+        joyId = e.pointerId;
+        try { joyZone.setPointerCapture(e.pointerId); } catch (_e) {}
+        updateJoy(e.clientX, e.clientY);
+      });
+      joyZone.addEventListener('pointermove', (e) => {
+        if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY);
+      });
+      joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyId) clearJoy(); });
+      joyZone.addEventListener('pointercancel', (e) => { if (e.pointerId === joyId) clearJoy(); });
+
+      // Swipe on canvas to turn smoothly
+      canvas.addEventListener('pointerdown', (e) => {
+        if (game.screen !== 'playing' || game.paused || joyId !== null) return;
+        swipeId = e.pointerId;
+        swipeLastX = e.clientX;
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== swipeId || game.screen !== 'playing' || game.paused) return;
+        const deltaX = e.clientX - swipeLastX;
+        swipeLastX = e.clientX;
+        game.yaw -= deltaX * 0.008;
+      });
+      canvas.addEventListener('pointerup', (e) => { if (e.pointerId === swipeId) swipeId = null; });
+      canvas.addEventListener('pointercancel', (e) => { if (e.pointerId === swipeId) swipeId = null; });
+
+      document.getElementById('btn-search').addEventListener('click', (e) => { e.preventDefault(); doSearch(); });
+      document.getElementById('btn-flare').addEventListener('click', (e) => { e.preventDefault(); doFlare(); });
+      document.getElementById('btn-lantern').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (game.screen !== 'playing') return;
+        if (game.oil <= 0 && !game.lanternOn) { toast('Lantern oil empty'); return; }
+        game.lanternOn = !game.lanternOn;
+        sfx.click();
+        toast(game.lanternOn ? 'Lantern ON' : 'Lantern OFF');
+      });
+
+      const sprintEl = document.getElementById('btn-sprint');
+      sprintEl.addEventListener('pointerdown', (e) => { e.preventDefault(); ctrl.sprint = true; sprintEl.classList.add('active'); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+        sprintEl.addEventListener(ev, () => { ctrl.sprint = false; sprintEl.classList.remove('active'); });
+      });
+
+      document.getElementById('btn-cam').addEventListener('click', (e) => {
+        e.preventDefault();
+        data.settings.camMode = (data.settings.camMode + 1) % 2;
+        saveData();
+        sfx.click();
+        toast(data.settings.camMode === 0 ? 'Gothic Tracking Cam' : 'Close Chase Cam');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        ctrl.keys[e.code] = true;
+        if (game.screen === 'playing' && !game.paused) {
+          if (e.code === 'KeyE' || e.code === 'Enter') doSearch();
+          else if (e.code === 'Space' || e.code === 'KeyX') { e.preventDefault(); doFlare(); }
+          else if (e.code === 'KeyF') { game.lanternOn = !game.lanternOn; sfx.click(); }
+          else if (e.code === 'KeyV') { data.settings.camMode = (data.settings.camMode + 1) % 2; saveData(); }
+          else if (e.code === 'KeyP') openPause();
+        }
+      });
+      window.addEventListener('keyup', (e) => { ctrl.keys[e.code] = false; });
+
+      /* =====================================================================
+         6. SIMULATION & RENDER LOOP (3D + 2D FALLBACK)
+         ===================================================================== */
+      const ctx2d = !useThree ? canvas.getContext('2d') : null;
+      const promptBox = document.getElementById('interact-prompt');
+
+      function hitWall(x, z, r = 0.65) {
+        for (const b of wallBoxes) {
+          if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+        }
+        return false;
+      }
+
+      function wingName() {
+        if (game.pos.z < -22) return 'BLACKWOOD MANOR · CRYPT';
+        if (game.pos.x < -12) return 'BLACKWOOD MANOR · ARCHIVE';
+        if (game.pos.x > 12) return 'BLACKWOOD MANOR · CLOCKWORK';
+        return 'BLACKWOOD MANOR · FOYER';
+      }
+
+      function stepGame(dt) {
+        game.tick += dt;
+        if (game.fireCd > 0) game.fireCd -= dt;
+
+        if (useThree) {
+          sconceLights.forEach((s) => {
+            s.ph += dt * 10;
+            s.pt.intensity = s.base * (0.85 + Math.sin(s.ph) * 0.14);
+          });
+        }
+
+        let turn = ctrl.jx;
+        let move = -ctrl.jy;
+        if (ctrl.keys['ArrowLeft'] || ctrl.keys['KeyA']) turn -= 1;
+        if (ctrl.keys['ArrowRight'] || ctrl.keys['KeyD']) turn += 1;
+        if (ctrl.keys['ArrowUp'] || ctrl.keys['KeyW']) move += 1;
+        if (ctrl.keys['ArrowDown'] || ctrl.keys['KeyS']) move -= 1;
+
+        turn = Math.max(-1, Math.min(1, turn));
+        move = Math.max(-1, Math.min(1, move));
+        game.yaw -= turn * 2.55 * dt;
+
+        const running = !!(ctrl.sprint || ctrl.keys['ShiftLeft'] || ctrl.keys['ShiftRight']) && move > 0.1 && game.stm > 4;
+        if (running) game.stm = Math.max(0, game.stm - 25 * dt);
+        else game.stm = Math.min(100, game.stm + 14 * dt);
+
+        const spd = game.spec.speed * (running ? 1.45 : 1.0) * move;
+        const nx = game.pos.x - Math.sin(game.yaw) * spd * dt;
+        const nz = game.pos.z - Math.cos(game.yaw) * spd * dt;
+        if (!hitWall(nx, game.pos.z)) game.pos.x = nx;
+        if (!hitWall(game.pos.x, nz)) game.pos.z = nz;
+
+        game.pos.x = Math.max(-38, Math.min(38, game.pos.x));
+        game.pos.z = Math.max(-46, Math.min(38, game.pos.z));
+
+        if (Math.abs(spd) > 0.8) {
+          game.stepTimer += dt * (running ? 1.5 : 1.0);
+          if (game.stepTimer >= 0.44) {
+            game.stepTimer = 0;
+            sfx.step(running);
+          }
+        }
+
+        if (game.lanternOn && game.oil > 0) {
+          game.oil = Math.max(0, game.oil - 1.45 * game.spec.oilDrain * dt);
+          if (game.oil === 0) {
+            game.lanternOn = false;
+            toast('Lantern oil depleted!');
+          }
+        }
+
+        const sanRate = game.lanternOn ? 0.4 : 2.8;
+        game.san = Math.max(0, game.san - sanRate * (85 / Math.max(60, game.spec.stats.resolve)) * dt);
+
+        if (useThree && playerMesh) {
+          playerMesh.position.set(game.pos.x, 0, game.pos.z);
+          playerMesh.rotation.y = game.yaw;
+          if (playerMesh.userData.bulb) playerMesh.userData.bulb.visible = game.lanternOn;
+          if (lanternPoint) lanternPoint.intensity = game.lanternOn ? 2.7 : 0;
+
+          const fVec = new THREE.Vector3(-Math.sin(game.yaw), 0, -Math.cos(game.yaw));
+          if (data.settings.camMode === 0) {
+            const cPos = new THREE.Vector3(game.pos.x, 0, game.pos.z).addScaledVector(fVec, -7.2).add(new THREE.Vector3(0, 5.2, 0));
+            camera.position.lerp(cPos, Math.min(1, dt * 6.5));
+            camera.lookAt(game.pos.x + fVec.x * 4.5, 1.4, game.pos.z + fVec.z * 4.5);
+          } else {
+            const cPos = new THREE.Vector3(game.pos.x, 0, game.pos.z).addScaledVector(fVec, -4.0).add(new THREE.Vector3(0, 2.6, 0));
+            camera.position.lerp(cPos, Math.min(1, dt * 8.5));
+            camera.lookAt(game.pos.x + fVec.x * 8.0, 1.5, game.pos.z + fVec.z * 8.0);
+          }
+        }
+
+        // Nearby search prompt
+        let foundPrompt = null;
+        for (const it of items) {
+          if (it.done) continue;
+          if (useThree && it.mesh) it.mesh.rotation.y += dt * 1.5;
+          if (Math.hypot(it.x - game.pos.x, it.z - game.pos.z) < 3.4) {
+            foundPrompt = `[SEARCH / E] ${it.label}`;
+            break;
+          }
+        }
+        promptBox.style.display = foundPrompt ? 'block' : 'none';
+        if (foundPrompt) promptBox.textContent = foundPrompt;
+
+        // Flares
+        for (let i = flares.length - 1; i >= 0; i--) {
+          const fl = flares[i];
+          fl.life -= dt;
+          fl.x += fl.vx * dt;
+          fl.z += fl.vz * dt;
+          if (useThree && fl.mesh) fl.mesh.position.set(fl.x, 1.35, fl.z);
+
+          let hit = false;
+          for (const m of monsters) {
+            if (m.hp <= 0) continue;
+            if (Math.hypot(fl.x - m.x, fl.z - m.z) < 2.2) {
+              m.hp -= game.spec.flareDmg;
+              m.stun = 2.2;
+              hit = true;
+              addSparks(m.x, 1.4, m.z, 0xfacc15);
+              unlockAch('banish', 'Beacon of Light');
+              if (m.hp <= 0) {
+                game.score += m.kind === 'warden' ? 1000 : 300;
+                if (useThree && m.mesh && entityGroup) entityGroup.remove(m.mesh);
+                toast(m.kind === 'warden' ? 'Manor Warden Banished!' : 'Entity Banished!');
+              } else {
+                toast(`Entity Stunned (${Math.max(0, m.hp)} HP)`);
+              }
+              break;
+            }
+          }
+
+          if (hit || fl.life <= 0) {
+            if (useThree && fl.mesh && entityGroup) entityGroup.remove(fl.mesh);
+            flares.splice(i, 1);
+          }
+        }
+
+        // Monsters AI
+        const dMult = game.difficulty === 'rookie' ? 0.65 : game.difficulty === 'nightmare' ? 1.4 : 1.0;
+        let danger = 0;
+
+        for (const m of monsters) {
+          if (m.hp <= 0) continue;
+          if (m.cd > 0) m.cd -= dt;
+          if (m.stun > 0) {
+            m.stun -= dt;
+            continue;
+          }
+          const dx = game.pos.x - m.x;
+          const dz = game.pos.z - m.z;
+          const dist = Math.hypot(dx, dz);
+          const range = game.lanternOn ? 19 : 13;
+
+          if (dist < range) {
+            danger = Math.max(danger, 1 - dist / range);
+            const spd = (m.kind === 'warden' ? 4.2 : 3.7) * dMult;
+            const mx = m.x + (dx / Math.max(0.01, dist)) * spd * dt;
+            const mz = m.z + (dz / Math.max(0.01, dist)) * spd * dt;
+            if (!hitWall(mx, m.z, 0.7)) m.x = mx;
+            if (!hitWall(m.x, mz, 0.7)) m.z = mz;
+            if (dist < 1.8 && m.cd <= 0) {
+              m.cd = 1.25;
+              const dmg = Math.round((m.kind === 'warden' ? 22 : 13) * dMult);
+              game.hp = Math.max(0, game.hp - dmg);
+              game.san = Math.max(0, game.san - Math.round(dmg * 0.55));
+              sfx.hurt();
+              addSparks(game.pos.x, 1.2, game.pos.z, 0xef4444);
+              toast(`Attacked by ${m.kind.toUpperCase()} (-${dmg} HP)`);
+            }
+          } else {
+            m.ang += dt * 0.9;
+            const tx = m.homeX + Math.cos(m.ang) * 5;
+            const tz = m.homeZ + Math.sin(m.ang) * 5;
+            if (!hitWall(tx, tz, 0.6)) {
+              m.x += (tx - m.x) * dt * 1.4;
+              m.z += (tz - m.z) * dt * 1.4;
+            }
+          }
+          if (useThree && m.mesh) m.mesh.position.x = m.x;
+          if (useThree && m.mesh) m.mesh.position.z = m.z;
+        }
+
+        if (useThree) {
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const sp = sparks[i];
+            sp.life -= dt;
+            sp.m.position.x += sp.vx * dt;
+            sp.m.position.y += sp.vy * dt;
+            sp.m.position.z += sp.vz * dt;
+            sp.vy -= 12 * dt;
+            if (sp.life <= 0) {
+              entityGroup.remove(sp.m);
+              sparks.splice(i, 1);
+            }
+          }
+        }
+
+        // HUD sync
+        document.getElementById('val-hp').textContent = Math.ceil(game.hp);
+        document.getElementById('val-san').textContent = Math.ceil(game.san);
+        document.getElementById('val-oil').textContent = Math.round(game.oil) + '%';
+        document.getElementById('val-stm').textContent = Math.round(game.stm);
+
+        document.getElementById('bar-hp').style.width = (game.hp / game.maxHp * 100) + '%';
+        document.getElementById('bar-san').style.width = (game.san / game.maxSan * 100) + '%';
+        document.getElementById('bar-oil').style.width = game.oil + '%';
+        document.getElementById('bar-stm').style.width = game.stm + '%';
+
+        document.getElementById('hud-wing').textContent = wingName();
+        document.getElementById('hud-counters').textContent = `SIGILS: ${game.sigils}/3 · FLARES: ${game.flares}`;
+
+        const wardenAlive = monsters.some((m) => m.kind === 'warden' && m.hp > 0);
+        document.getElementById('hud-obj').textContent = game.sigils < 3
+          ? `Claim 3 Ritual Sigils (${game.sigils}/3) · Score: ${game.score}`
+          : wardenAlive
+            ? 'Banish the Manor Warden in the Crypt!'
+            : 'Curse broken!';
+
+        document.getElementById('vignette').style.opacity = String(Math.min(0.95, 0.35 + danger * 0.6));
+        sfx.setDrone(true, danger);
+
+        if (game.hp <= 0 || game.san <= 0) {
+          endInvestigation(false, game.hp <= 0 ? 'Your vitality gave out inside Blackwood Manor.' : 'The darkness overwhelmed your sanity.');
+        } else if (game.sigils >= 3 && !wardenAlive) {
+          endInvestigation(true, `You claimed all 3 Ritual Sigils and banished the Manor Warden! Score: ${game.score}.`);
+        }
+      }
+
+      function renderFallback2D() {
+        if (!ctx2d) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx2d.fillStyle = '#0c0914';
+        ctx2d.fillRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const scale = 8;
+
+        ctx2d.save();
+        ctx2d.translate(cx - game.pos.x * scale, cy - game.pos.z * scale);
+
+        ctx2d.fillStyle = '#1d1529';
+        ctx2d.fillRect(-39 * scale, -47 * scale, 78 * scale, 86 * scale);
+
+        for (const b of wallBoxes) {
+          ctx2d.fillStyle = '#3b2f4d';
+          ctx2d.fillRect(b.minX * scale, b.minZ * scale, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale);
+        }
+
+        for (const it of items) {
+          if (it.done) continue;
+          ctx2d.fillStyle = it.kind === 'sigil' ? '#facc15' : '#38bdf8';
+          ctx2d.beginPath();
+          ctx2d.arc(it.x * scale, it.z * scale, 6, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+
+        for (const m of monsters) {
+          if (m.hp <= 0) continue;
+          ctx2d.fillStyle = '#ef4444';
+          ctx2d.beginPath();
+          ctx2d.arc(m.x * scale, m.z * scale, 8, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+
+        ctx2d.fillStyle = '#22c55e';
+        ctx2d.beginPath();
+        ctx2d.arc(game.pos.x * scale, game.pos.z * scale, 7, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        ctx2d.restore();
+      }
+
+      let lastTime = performance.now();
+      function frameLoop(now) {
+        requestAnimationFrame(frameLoop);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (game.screen === 'playing' && !game.paused) {
+          stepGame(dt);
+        } else {
+          sfx.setDrone(false, 0);
+          if (useThree && camera) {
+            const t = now * 0.0002;
+            camera.position.set(Math.sin(t) * 22, 13, Math.cos(t) * 22);
+            camera.lookAt(0, 2, -6);
+          }
+        }
+
+        if (useThree && renderer && scene && camera) {
+          renderer.render(scene, camera);
+        } else if (ctx2d) {
+          renderFallback2D();
+        }
+      }
+      requestAnimationFrame(frameLoop);
+
+      /* =====================================================================
+         7. SCREEN NAVIGATION, MODALS & INITIALIZATION
+         ===================================================================== */
+      const SCREENS = {
+        main: document.getElementById('screen-main'),
+        inv: document.getElementById('screen-inv'),
+        wings: document.getElementById('screen-wings'),
+        gdd: document.getElementById('screen-gdd'),
+        ach: document.getElementById('screen-ach'),
+        settings: document.getElementById('screen-settings'),
+        end: document.getElementById('screen-end')
+      };
+
+      function isTouchViewport() {
+        const m = data.settings.touchMode;
+        if (m === 'on') return true;
+        if (m === 'off') return false;
+        return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
+      }
+
+      function showScreen(name) {
+        game.screen = name;
+        game.paused = (name !== 'playing');
+
+        Object.entries(SCREENS).forEach(([key, el]) => {
+          if (el) el.classList.toggle('hidden', key !== name);
+        });
+
+        const inPlay = (name === 'playing');
+        document.getElementById('hud').style.display = inPlay ? 'flex' : 'none';
+        document.getElementById('touch-controls').style.display = (inPlay && isTouchViewport()) ? 'block' : 'none';
+        if (!inPlay) promptBox.style.display = 'none';
+
+        if (name === 'main') renderHome();
+        else if (name === 'inv') renderInvestigators();
+        else if (name === 'wings') renderWings();
+        else if (name === 'gdd') document.getElementById('gdd-content').innerHTML = GDD_HTML;
+        else if (name === 'ach') renderAch();
+        else if (name === 'settings') renderSettings();
+      }
+
+      function renderHome() {
+        document.getElementById('home-stats').innerHTML = `
+          <span>Best Score: <strong>${data.bestScore}</strong></span>
+          <span>Escapes: <strong>${data.escapes}</strong></span>
+          <span>Hunter: <strong>${data.unlockedHunter ? 'Unlocked' : 'Locked'}</strong></span>
+        `;
+      }
+
+      function renderInvestigators() {
+        const wrap = document.getElementById('inv-list');
+        wrap.innerHTML = '';
+        INVESTIGATORS.forEach((inv) => {
+          const locked = inv.req && !data.unlockedHunter;
+          const sel = data.selectedInv === inv.id;
+          const card = document.createElement('div');
+          card.className = `pick-card ${sel ? 'selected' : ''} ${locked ? 'locked' : ''}`;
+          card.innerHTML = `
+            <div>
+              <span class="pill-tag">${locked ? 'LOCKED' : inv.role}</span>
+              <div class="pick-title">${inv.name}</div>
+              <p class="pick-desc" style="margin-top:4px;">${locked ? inv.req : inv.desc}</p>
+            </div>
+            <div class="mini-stats">
+              <div>Resolve <div class="mini-track"><div class="mini-fill" style="width:${inv.stats.resolve}%"></div></div></div>
+              <div>Agility <div class="mini-track"><div class="mini-fill" style="width:${inv.stats.agility}%"></div></div></div>
+              <div>Flares <div class="mini-track"><div class="mini-fill" style="width:${inv.stats.power}%"></div></div></div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            sfx.click();
+            if (locked) { toast('Locked: ' + inv.req); return; }
+            data.selectedInv = inv.id;
+            saveData();
+            renderInvestigators();
+          });
+          wrap.appendChild(card);
+        });
+        document.getElementById('diff-select').value = data.difficulty;
+      }
+
+      function renderWings() {
+        const wrap = document.getElementById('wing-list');
+        wrap.innerHTML = '';
+        WINGS.forEach((w) => {
+          const sel = data.selectedWing === w.id;
+          const card = document.createElement('div');
+          card.className = `pick-card ${sel ? 'selected' : ''}`;
+          card.innerHTML = `
+            <div>
+              <span class="pill-tag">${w.tag}</span>
+              <div class="pick-title">${w.name}</div>
+              <p class="pick-desc" style="margin-top:4px;">${w.desc}</p>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            sfx.click();
+            data.selectedWing = w.id;
+            saveData();
+            renderWings();
+          });
+          wrap.appendChild(card);
+        });
+      }
+
+      function renderAch() {
+        document.getElementById('ach-content').innerHTML = `<h3>Milestones</h3>` + ACH_LIST.map((a) => {
+          const ok = !!data.achievements[a.id];
+          return `
+            <div class="setting-item">
+              <div>
+                <div style="font-weight:800;color:${ok ? 'var(--gold)' : 'var(--text)'}">${a.name}</div>
+                <div style="font-size:11.5px;color:var(--muted)">${a.desc}</div>
+              </div>
+              <strong style="font-size:10.5px;color:${ok ? 'var(--emerald)' : 'var(--muted)'}">${ok ? 'UNLOCKED' : 'LOCKED'}</strong>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSettings() {
+        document.getElementById('opt-touch').value = data.settings.touchMode;
+        document.getElementById('opt-cam').value = String(data.settings.camMode);
+        document.getElementById('opt-storm').value = data.settings.stormMode;
+        document.getElementById('opt-vol').value = data.settings.volume;
+      }
+
+      function openPause() {
+        if (game.screen !== 'playing') return;
+        sfx.click();
+        game.paused = true;
+        sfx.setDrone(false, 0);
+        document.getElementById('end-heading').textContent = 'INVESTIGATION PAUSED';
+        document.getElementById('end-body').textContent = `${game.spec.name} · Sigils: ${game.sigils}/3 · Score: ${game.score}`;
+        document.getElementById('btn-end-resume').classList.remove('hidden');
+        showScreen('end');
+      }
+
+      function endInvestigation(won, msg) {
+        game.paused = true;
+        promptBox.style.display = 'none';
+        sfx.setDrone(false, 0);
+        if (won) {
+          data.escapes += 1;
+          game.score += 500;
+          unlockAch('escape', 'Dawn Survivor');
+          if (!data.unlockedHunter) {
+            data.unlockedHunter = true;
+            unlockAch('hunter', 'Shadow Hunter');
+            toast('UNLOCKED: Vespera Kane!');
+          }
+        }
+        if (game.score > data.bestScore) data.bestScore = game.score;
+        saveData();
+
+        document.getElementById('end-heading').textContent = won ? 'ESCAPED BLACKWOOD' : 'CLAIMED BY SHADOWS';
+        document.getElementById('end-body').textContent = `${msg} Final Score: ${game.score}.`;
+        document.getElementById('btn-end-resume').classList.add('hidden');
+        showScreen('end');
+      }
+
+      function bindUIEvents() {
+        document.getElementById('btn-enter-manor').addEventListener('click', startManor);
+        document.getElementById('btn-open-inv').addEventListener('click', () => { sfx.click(); showScreen('inv'); });
+        document.getElementById('btn-open-wings').addEventListener('click', () => { sfx.click(); showScreen('wings'); });
+        document.getElementById('btn-open-gdd').addEventListener('click', () => { sfx.click(); showScreen('gdd'); });
+        document.getElementById('btn-open-ach').addEventListener('click', () => { sfx.click(); showScreen('ach'); });
+        document.getElementById('btn-open-settings').addEventListener('click', () => { sfx.click(); showScreen('settings'); });
+
+        document.querySelectorAll('[data-nav]').forEach((el) => {
+          el.addEventListener('click', () => {
+            sfx.click();
+            showScreen(el.getAttribute('data-nav'));
+          });
+        });
+
+        document.getElementById('diff-select').addEventListener('change', (e) => {
+          data.difficulty = e.target.value;
+          saveData();
+        });
+
+        document.getElementById('btn-inv-next').addEventListener('click', () => { sfx.click(); showScreen('wings'); });
+        document.getElementById('btn-wing-start').addEventListener('click', startManor);
+
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+          data.settings.touchMode = document.getElementById('opt-touch').value;
+          data.settings.camMode = parseInt(document.getElementById('opt-cam').value, 10) || 0;
+          data.settings.stormMode = document.getElementById('opt-storm').value;
+          data.settings.volume = parseFloat(document.getElementById('opt-vol').value);
+          saveData();
+          applyStorm();
+          sfx.click();
+          showScreen('main');
+          toast('Settings saved');
+        });
+
+        document.getElementById('btn-reset-save').addEventListener('click', () => {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_e) {}
+          data = deepCopy(DEFAULT_DATA);
+          saveData();
+          applyStorm();
+          renderAch();
+          renderHome();
+          toast('Save data reset');
+        });
+
+        document.getElementById('btn-hud-storm').addEventListener('click', () => {
+          const modes = ['normal', 'heavy', 'calm'];
+          data.settings.stormMode = modes[(modes.indexOf(data.settings.stormMode) + 1) % modes.length];
+          saveData();
+          applyStorm();
+          sfx.click();
+          toast('Storm: ' + data.settings.stormMode.toUpperCase());
+        });
+
+        document.getElementById('btn-hud-pause').addEventListener('click', openPause);
+
+        document.getElementById('btn-end-resume').addEventListener('click', () => {
+          sfx.click();
+          game.paused = false;
+          showScreen('playing');
+        });
+
+        document.getElementById('btn-end-restart').addEventListener('click', startManor);
+
+        document.getElementById('btn-end-menu').addEventListener('click', () => {
+          sfx.click();
+          clearEntities();
+          showScreen('main');
+        });
+
+        window.addEventListener('resize', () => {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          if (useThree && renderer && camera) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+          } else if (ctx2d) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          if (game.screen === 'playing') {
+            document.getElementById('touch-controls').style.display = isTouchViewport() ? 'block' : 'none';
+          }
+        });
+
+        if (!useThree && ctx2d) {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+
+        applyStorm();
+        showScreen('main');
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindUIEvents, { once: true });
+      } else {
+        bindUIEvents();
+      }
+    })();
+  </script>
+</body>
+</html>
+
+```
