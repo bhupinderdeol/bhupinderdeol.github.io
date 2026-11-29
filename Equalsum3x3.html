@@ -1,0 +1,1032 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3x3 Magic Square Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'pulse-subtle': 'pulseSubtle 2s infinite',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.8)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        },
+                        pulseSubtle: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0.85' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Remove number input arrows for clean grid inputs */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        
+        /* Smooth cell highlighting transitions */
+        .magic-cell {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .cell-highlighted {
+            background-color: #eef2ff !important; /* indigo-50 */
+            border-color: #6366f1 !important; /* indigo-500 */
+            transform: scale(1.03);
+            z-index: 10;
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.2), 0 4px 6px -2px rgba(99, 102, 241, 0.1);
+        }
+        .dark-mode .cell-highlighted {
+            background-color: rgba(99, 102, 241, 0.25) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+                    <!-- 3x3 Mini Grid Icon -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" />
+                        <line x1="15" y1="3" x2="15" y2="21" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                        <line x1="3" y1="15" x2="21" y2="15" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-none">Magic Square <span class="text-indigo-600">3×3</span></h1>
+                    <p class="text-xs text-slate-500 hidden sm:block mt-0.5">Equal sums across every row, column & diagonal</p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher Pill -->
+            <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200/80" role="tablist">
+                <button id="btn-mode-generator" onclick="switchMode('generator')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm">
+                    Generator
+                </button>
+                <button id="btn-mode-puzzle" onclick="switchMode('puzzle')" 
+                    class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+                    Puzzle Mode
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        
+        <!-- Status Banner / Toast Notification Area -->
+        <div id="status-banner" class="mb-6 rounded-2xl p-4 bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-all">
+            <div class="flex items-center space-x-3">
+                <div id="status-icon" class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <div>
+                    <h2 id="status-title" class="text-sm sm:text-base font-bold text-slate-900">Valid 3×3 Magic Square</h2>
+                    <p id="status-desc" class="text-xs sm:text-sm text-slate-500">All 8 lines (3 rows, 3 columns, 2 diagonals) equal the Magic Constant <strong class="text-slate-800 font-mono" id="banner-magic-sum">15</strong>.</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 self-end sm:self-center">
+                <span class="text-xs font-medium text-slate-400 hidden md:inline">Hover any sum badge to inspect line</span>
+                <button onclick="copyGridToClipboard()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors" title="Copy square as text">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    <span id="copy-btn-text">Copy</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left / Center Column: Master Square & Live Sum Badges -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center bg-white rounded-3xl p-5 sm:p-8 border border-slate-200 shadow-sm">
+                
+                <!-- Top Header Info inside Card -->
+                <div class="w-full flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+                    <div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Master Square</span>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900" id="grid-subtitle">Classic Lo Shu Orientation</h3>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-medium text-slate-400 block">Target Magic Sum</span>
+                        <span id="target-sum-display" class="text-xl sm:text-2xl font-extrabold font-mono text-indigo-600">15</span>
+                    </div>
+                </div>
+
+                <!-- Interactive 4x4 Layout Grid (3x3 Master Square + 1 Row/Col for Sum Badges) -->
+                <div class="w-full max-w-[430px] mx-auto select-none">
+                    
+                    <!-- Top-Right Corner label / Anti-Diagonal indicator helper -->
+                    <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-2 sm:mb-3 items-end">
+                        <div class="col-span-3 flex items-center justify-between px-1">
+                            <span class="text-[11px] font-medium text-slate-400 flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span> 9 Equal Sub-Squares
+                            </span>
+                            <span class="text-[11px] font-medium text-slate-400">Anti-Diagonal ↗</span>
+                        </div>
+                        <!-- Top-Right Corner: Anti-Diagonal Sum Badge (Bottom-Left to Top-Right) -->
+                        <div class="flex justify-center">
+                            <button type="button"
+                                onmouseenter="highlightLine('diag-anti')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('diag-anti')"
+                                id="badge-diag-anti"
+                                title="Anti-Diagonal Sum (Bottom-Left to Top-Right)"
+                                class="sum-badge w-full py-1.5 sm:py-2 px-1 rounded-xl border-2 font-mono text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-0.5">↗ Diag</span>
+                                <span class="sum-val text-sm sm:text-base leading-none">15</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Main Grid Row Wrapper: 3 Columns Master Square + 1 Column Row Sums -->
+                    <div class="grid grid-cols-4 gap-2 sm:gap-3 items-stretch">
+                        
+                        <!-- THE MASTER SQUARE CONTAINER (Spans 3x3) -->
+                        <div class="col-span-3 row-span-3 bg-slate-900 p-1.5 sm:p-2 rounded-2xl shadow-lg shadow-slate-200/80 border-2 border-slate-900">
+                            <div id="master-square-grid" class="grid grid-cols-3 grid-rows-3 gap-1.5 sm:gap-2 aspect-square w-full">
+                                <!-- 9 Equal Sub-Squares injected via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Right Side: Row 0 Sum -->
+                        <div class="flex items-center justify-center">
+                            <button type="button"
+                                onmouseenter="highlightLine('row-0')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('row-0')"
+                                id="badge-row-0"
+                                title="Row 1 Horizontal Sum"
+                                class="sum-badge w-full h-full max-h-[88px] rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Row 1 →</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Right Side: Row 1 Sum -->
+                        <div class="flex items-center justify-center">
+                            <button type="button"
+                                onmouseenter="highlightLine('row-1')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('row-1')"
+                                id="badge-row-1"
+                                title="Row 2 Horizontal Sum"
+                                class="sum-badge w-full h-full max-h-[88px] rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Row 2 →</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Right Side: Row 2 Sum -->
+                        <div class="flex items-center justify-center">
+                            <button type="button"
+                                onmouseenter="highlightLine('row-2')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('row-2')"
+                                id="badge-row-2"
+                                title="Row 3 Horizontal Sum"
+                                class="sum-badge w-full h-full max-h-[88px] rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Row 3 →</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Bottom Row: Col 0 Sum -->
+                        <div class="flex items-center justify-center pt-1">
+                            <button type="button"
+                                onmouseenter="highlightLine('col-0')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('col-0')"
+                                id="badge-col-0"
+                                title="Column 1 Vertical Sum"
+                                class="sum-badge w-full py-2 sm:py-2.5 rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Col 1 ↓</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Bottom Row: Col 1 Sum -->
+                        <div class="flex items-center justify-center pt-1">
+                            <button type="button"
+                                onmouseenter="highlightLine('col-1')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('col-1')"
+                                id="badge-col-1"
+                                title="Column 2 Vertical Sum"
+                                class="sum-badge w-full py-2 sm:py-2.5 rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Col 2 ↓</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Bottom Row: Col 2 Sum -->
+                        <div class="flex items-center justify-center pt-1">
+                            <button type="button"
+                                onmouseenter="highlightLine('col-2')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('col-2')"
+                                id="badge-col-2"
+                                title="Column 3 Vertical Sum"
+                                class="sum-badge w-full py-2 sm:py-2.5 rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">Col 3 ↓</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                        <!-- Bottom-Right Corner: Main Diagonal Sum (Top-Left to Bottom-Right) -->
+                        <div class="flex items-center justify-center pt-1">
+                            <button type="button"
+                                onmouseenter="highlightLine('diag-main')" onmouseleave="clearHighlight()"
+                                onclick="togglePinLine('diag-main')"
+                                id="badge-diag-main"
+                                title="Main Diagonal Sum (Top-Left to Bottom-Right)"
+                                class="sum-badge w-full py-2 sm:py-2.5 rounded-xl border-2 font-mono font-bold flex flex-col items-center justify-center transition-all cursor-pointer">
+                                <span class="text-[9px] uppercase tracking-wider opacity-75 leading-none mb-1">↘ Diag</span>
+                                <span class="sum-val text-sm sm:text-lg leading-none">15</span>
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Distinct Numbers Indicator -->
+                <div class="mt-6 pt-4 border-t border-slate-100 w-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <div id="distinct-check" class="flex items-center space-x-1.5 font-medium text-emerald-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        <span>All 9 numbers are distinct</span>
+                    </div>
+                    <div>
+                        Center cell = <span id="center-cell-formula" class="font-mono font-semibold text-slate-700">15 ÷ 3 = 5</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Controls & Siamese Method Walkthrough -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- GENERATOR MODE PANEL -->
+                <div id="panel-generator" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Generate Magic Square</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Transform the base Lo Shu square or specify custom arithmetic progressions.</p>
+                    </div>
+
+                    <!-- Primary Action: Randomize -->
+                    <button onclick="generateRandomMagicSquare()" 
+                        class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-indigo-200 transition-all flex items-center justify-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        <span>Generate Random Magic Square</span>
+                    </button>
+
+                    <!-- Symmetry Quick Buttons -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-2">Symmetry Transformations</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="rotateGrid()" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 3v5h-5"></path></svg>
+                                Rotate 90°
+                            </button>
+                            <button onclick="reflectHorizontal()" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                                Flip H
+                            </button>
+                            <button onclick="reflectVertical()" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path></svg>
+                                Flip V
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Custom Target Sum OR Start & Step -->
+                    <div class="pt-3 border-t border-slate-100 space-y-3">
+                        <label class="block text-xs font-semibold text-slate-700">Custom Target Magic Sum (Multiple of 3)</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="input-target-sum" value="15" step="3" placeholder="e.g. 15, 30, 45"
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <button onclick="applyTargetSum()" 
+                                class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors shrink-0">
+                                Build
+                            </button>
+                        </div>
+                        <p id="target-sum-hint" class="text-[11px] text-slate-400">Any multiple of 3 generates consecutive integers centered at Sum ÷ 3.</p>
+                    </div>
+
+                    <!-- Start Number & Step -->
+                    <div class="pt-3 border-t border-slate-100">
+                        <label class="block text-xs font-semibold text-slate-700 mb-2">Custom Sequence (Start & Step)</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <span class="text-[10px] text-slate-400 block mb-1">Start (a)</span>
+                                <input type="number" id="input-start" value="1" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-slate-400 block mb-1">Step (d)</span>
+                                <input type="number" id="input-step" value="1" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div class="flex items-end">
+                                <button onclick="applyCustomSequence()" class="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-xl text-xs transition-colors">
+                                    Apply
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PUZZLE MODE PANEL (Hidden by default) -->
+                <div id="panel-puzzle" class="hidden bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 mb-1.5">Interactive Challenge</span>
+                        <h3 class="text-base font-bold text-slate-900">Solve or Test Your Own Square</h3>
+                        <p class="text-xs text-slate-500 mt-1">Type numbers directly into the 9 squares. All 8 sum badges update live and turn <span class="text-emerald-600 font-semibold">green</span> when matched!</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="startNewPuzzle('easy')" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm">
+                            New Puzzle (Easy)
+                        </button>
+                        <button onclick="startNewPuzzle('hard')" class="py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold transition-colors">
+                            New Puzzle (Hard)
+                        </button>
+                        <button onclick="clearBoardForSandbox()" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors">
+                            Clear All Cells
+                        </button>
+                        <button onclick="revealPuzzleSolution()" class="py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-semibold transition-colors">
+                            Reveal Solution
+                        </button>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1.5">
+                        <div class="font-semibold text-slate-800">Pro Tips for Solving:</div>
+                        <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-500">
+                            <li>The <strong>center square</strong> is always 1/3 of the Magic Sum.</li>
+                            <li>The <strong>four corners</strong> must be even numbers (for 1–9).</li>
+                            <li>Opposite sides across the center always add up to 2 × Center.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- SIAMESE METHOD STEP-BY-STEP EXPLANATION CARD -->
+                <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">How It Works: The Siamese Method</h3>
+                            <p class="text-xs text-slate-500">Step-by-step algorithm for odd-order magic squares</p>
+                        </div>
+                        <button onclick="playSiameseAnimation()" id="btn-animate-siamese"
+                            class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0">
+                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                            <span>Animate Steps</span>
+                        </button>
+                    </div>
+
+                    <ol class="space-y-2.5 text-xs text-slate-600">
+                        <li id="step-1" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 transition-colors flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
+                            <span><strong>Start Top-Center:</strong> Place the 1st number in the middle cell of the top row.</span>
+                        </li>
+                        <li id="step-2" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 transition-colors flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
+                            <span><strong>Move Up & Right:</strong> Place each next number one step up and one step right, wrapping around edges.</span>
+                        </li>
+                        <li id="step-3" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 transition-colors flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
+                            <span><strong>Collision Rule:</strong> If the target cell is already filled (or at the top-right corner), move <strong>one step down</strong> instead.</span>
+                        </li>
+                    </ol>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Core State Management for the 3x3 Magic Square Application
+         */
+        const BASE_LO_SHU = [
+            [8, 1, 6],
+            [3, 5, 7],
+            [4, 9, 2]
+        ];
+
+        let state = {
+            mode: 'generator', // 'generator' | 'puzzle'
+            grid: [
+                [8, 1, 6],
+                [3, 5, 7],
+                [4, 9, 2]
+            ],
+            solutionGrid: [
+                [8, 1, 6],
+                [3, 5, 7],
+                [4, 9, 2]
+            ],
+            lockedCells: Array(9).fill(false), // Used in puzzle mode for pre-filled clues
+            targetSum: 15,
+            orientationLabel: 'Classic Lo Shu Orientation',
+            pinnedLine: null,
+            isAnimating: false
+        };
+
+        // Line definitions mapping badge IDs to flat indices (0..8)
+        const LINE_INDICES = {
+            'row-0': [0, 1, 2],
+            'row-1': [3, 4, 5],
+            'row-2': [6, 7, 8],
+            'col-0': [0, 3, 6],
+            'col-1': [1, 4, 7],
+            'col-2': [2, 5, 8],
+            'diag-main': [0, 4, 8], // Top-Left to Bottom-Right
+            'diag-anti': [6, 4, 2]  // Bottom-Left to Top-Right
+        };
+
+        /**
+         * Initializes the 9 sub-square DOM elements inside the Master Square
+         */
+        function initGridDOM() {
+            const container = document.getElementById('master-square-grid');
+            container.innerHTML = '';
+
+            for (let i = 0; i < 9; i++) {
+                const r = Math.floor(i / 3);
+                const c = i % 3;
+
+                const cellWrapper = document.createElement('div');
+                cellWrapper.id = `cell-box-${i}`;
+                cellWrapper.className = 'magic-cell relative bg-white rounded-xl flex items-center justify-center overflow-hidden border-2 border-transparent';
+
+                // Subtle coordinate tag in top-left corner of each sub-square
+                const coordTag = document.createElement('span');
+                coordTag.className = 'absolute top-1 left-1.5 text-[9px] font-mono text-slate-300 pointer-events-none select-none';
+                coordTag.textContent = `${r + 1},${c + 1}`;
+                cellWrapper.appendChild(coordTag);
+
+                // Display element for Generator Mode
+                const valueDisplay = document.createElement('div');
+                valueDisplay.id = `cell-val-${i}`;
+                valueDisplay.className = 'font-mono text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-800 select-none';
+                cellWrapper.appendChild(valueDisplay);
+
+                // Input element for Puzzle Mode
+                const inputEl = document.createElement('input');
+                inputEl.type = 'number';
+                inputEl.id = `cell-input-${i}`;
+                inputEl.placeholder = '?';
+                inputEl.className = 'hidden w-full h-full text-center font-mono text-2xl sm:text-3xl md:text-4xl font-extrabold text-indigo-700 bg-transparent focus:outline-none focus:bg-indigo-50/60 placeholder:text-slate-300';
+                inputEl.addEventListener('input', (e) => handlePuzzleInput(r, c, e.target.value));
+                cellWrapper.appendChild(inputEl);
+
+                container.appendChild(cellWrapper);
+            }
+        }
+
+        /**
+         * Renders the current grid state and updates all 8 live sum indicators
+         */
+        function render(animateCells = true) {
+            const flat = state.grid.flat();
+
+            for (let i = 0; i < 9; i++) {
+                const val = flat[i];
+                const cellBox = document.getElementById(`cell-box-${i}`);
+                const valDiv = document.getElementById(`cell-val-${i}`);
+                const inputEl = document.getElementById(`cell-input-${i}`);
+
+                // Center cell subtle accent
+                if (i === 4) {
+                    cellBox.classList.add('bg-indigo-50/40');
+                } else {
+                    cellBox.classList.remove('bg-indigo-50/40');
+                }
+
+                if (state.mode === 'generator') {
+                    valDiv.classList.remove('hidden');
+                    inputEl.classList.add('hidden');
+                    valDiv.textContent = val !== null ? val : '';
+
+                    if (animateCells) {
+                        valDiv.classList.remove('animate-pop-in');
+                        void valDiv.offsetWidth; // trigger reflow
+                        valDiv.style.animationDelay = `${i * 25}ms`;
+                        valDiv.classList.add('animate-pop-in');
+                    }
+                } else {
+                    // Puzzle mode
+                    if (state.lockedCells[i]) {
+                        valDiv.classList.remove('hidden');
+                        inputEl.classList.add('hidden');
+                        valDiv.textContent = val;
+                        valDiv.classList.add('text-slate-900');
+                    } else {
+                        valDiv.classList.add('hidden');
+                        inputEl.classList.remove('hidden');
+                        inputEl.value = val !== null ? val : '';
+                    }
+                }
+            }
+
+            document.getElementById('grid-subtitle').textContent = state.orientationLabel;
+            evaluateMagicSquare();
+        }
+
+        /**
+         * Calculates all 8 line sums, checks uniqueness, and styles sum badges
+         */
+        function evaluateMagicSquare() {
+            const flat = state.grid.flat();
+            const isComplete = flat.every(v => v !== null && v !== '' && !isNaN(v));
+            const numericFlat = flat.map(v => (v === null || v === '' || isNaN(v)) ? 0 : Number(v));
+
+            // Compute sums for all 8 lines
+            const lineSums = {};
+            for (const [key, indices] of Object.entries(LINE_INDICES)) {
+                lineSums[key] = indices.reduce((acc, idx) => acc + numericFlat[idx], 0);
+            }
+
+            // Determine expected target sum:
+            // In Generator mode, use state.targetSum.
+            // In Puzzle mode, if targetSum is set by puzzle, use it; otherwise infer from complete rows or center*3.
+            let expectedSum = state.targetSum;
+            if (state.mode === 'puzzle' && expectedSum === null) {
+                if (numericFlat[4] !== 0) {
+                    expectedSum = numericFlat[4] * 3;
+                } else {
+                    expectedSum = lineSums['row-0'] || 15;
+                }
+            }
+
+            document.getElementById('target-sum-display').textContent = expectedSum !== null ? expectedSum : '—';
+
+            // Update each badge
+            let allMatch = true;
+            for (const [key, sum] of Object.entries(lineSums)) {
+                const badge = document.getElementById(`badge-${key}`);
+                const sumSpan = badge.querySelector('.sum-val');
+                const indices = LINE_INDICES[key];
+                const lineFilled = indices.every(idx => flat[idx] !== null && flat[idx] !== '' && !isNaN(flat[idx]));
+
+                sumSpan.textContent = sum;
+
+                // Reset badge color classes
+                badge.classList.remove(
+                    'bg-emerald-50', 'border-emerald-500', 'text-emerald-700',
+                    'bg-rose-50', 'border-rose-400', 'text-rose-700',
+                    'bg-slate-100', 'border-slate-200', 'text-slate-600'
+                );
+
+                if (lineFilled && expectedSum !== null && sum === expectedSum) {
+                    // Valid matching line -> Green
+                    badge.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-700');
+                } else if (lineFilled && expectedSum !== null && sum !== expectedSum) {
+                    // Completed line that fails to match -> Red
+                    badge.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-700');
+                    allMatch = false;
+                } else {
+                    // Incomplete line in puzzle mode -> Neutral
+                    badge.classList.add('bg-slate-100', 'border-slate-200', 'text-slate-600');
+                    allMatch = false;
+                }
+            }
+
+            // Check if all 9 numbers are distinct
+            const nonNullValues = flat.filter(v => v !== null && v !== '' && !isNaN(v)).map(Number);
+            const uniqueCount = new Set(nonNullValues).size;
+            const isDistinct = uniqueCount === nonNullValues.length;
+
+            const distinctEl = document.getElementById('distinct-check');
+            if (!isDistinct) {
+                distinctEl.className = 'flex items-center space-x-1.5 font-medium text-rose-600';
+                distinctEl.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span>Duplicate numbers detected!</span>`;
+            } else if (isComplete) {
+                distinctEl.className = 'flex items-center space-x-1.5 font-medium text-emerald-600';
+                distinctEl.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span>All 9 numbers are distinct</span>`;
+            } else {
+                distinctEl.className = 'flex items-center space-x-1.5 font-medium text-slate-500';
+                distinctEl.innerHTML = `<span>${nonNullValues.length} / 9 squares filled</span>`;
+            }
+
+            // Center formula display
+            const centerVal = flat[4];
+            const centerFormulaEl = document.getElementById('center-cell-formula');
+            if (expectedSum !== null && centerVal !== null && centerVal !== '') {
+                centerFormulaEl.textContent = `${expectedSum} ÷ 3 = ${centerVal}`;
+            } else if (expectedSum !== null) {
+                centerFormulaEl.textContent = `${expectedSum} ÷ 3 = ${expectedSum / 3}`;
+            } else {
+                centerFormulaEl.textContent = 'Sum ÷ 3';
+            }
+
+            // Update Top Status Banner
+            updateStatusBanner(isComplete && allMatch && isDistinct, isComplete, isDistinct, expectedSum);
+        }
+
+        function updateStatusBanner(isMagicValid, isComplete, isDistinct, expectedSum) {
+            const iconBox = document.getElementById('status-icon');
+            const title = document.getElementById('status-title');
+            const desc = document.getElementById('status-desc');
+
+            if (isMagicValid) {
+                iconBox.className = 'w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                title.textContent = 'Valid 3×3 Magic Square!';
+                desc.innerHTML = `All 8 lines (3 rows, 3 columns, 2 diagonals) equal the Magic Constant <strong class="text-slate-800 font-mono">${expectedSum}</strong>.`;
+            } else if (!isDistinct) {
+                iconBox.className = 'w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+                title.textContent = 'Duplicate Numbers Found';
+                desc.innerHTML = `A true Magic Square requires <strong>9 distinct numbers</strong>. Change any duplicate entries.`;
+            } else if (isComplete) {
+                iconBox.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                title.textContent = 'Sums Do Not Match Yet';
+                desc.innerHTML = `Adjust the highlighted red rows, columns, or diagonals so every line equals <strong class="text-slate-800 font-mono">${expectedSum}</strong>.`;
+            } else {
+                iconBox.className = 'w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>`;
+                title.textContent = 'Puzzle In Progress';
+                desc.innerHTML = expectedSum !== null 
+                    ? `Fill in the empty squares so every row, column, and diagonal adds up to <strong class="text-slate-800 font-mono">${expectedSum}</strong>.`
+                    : `Enter 9 distinct numbers into the grid to build your own custom Magic Square.`;
+            }
+        }
+
+        /**
+         * Mode Switching: Generator vs Interactive Puzzle Mode
+         */
+        function switchMode(newMode) {
+            if (state.isAnimating) return;
+            state.mode = newMode;
+
+            const btnGen = document.getElementById('btn-mode-generator');
+            const btnPuz = document.getElementById('btn-mode-puzzle');
+            const panelGen = document.getElementById('panel-generator');
+            const panelPuz = document.getElementById('panel-puzzle');
+
+            if (newMode === 'generator') {
+                btnGen.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm';
+                btnPuz.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+                panelGen.classList.remove('hidden');
+                panelPuz.classList.add('hidden');
+
+                // Restore full valid grid
+                state.grid = state.solutionGrid.map(row => [...row]);
+                state.lockedCells = Array(9).fill(false);
+                state.targetSum = state.grid[0].reduce((a, b) => a + b, 0);
+                render(true);
+            } else {
+                btnPuz.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm';
+                btnGen.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+                panelPuz.classList.remove('hidden');
+                panelGen.classList.add('hidden');
+
+                startNewPuzzle('easy');
+            }
+        }
+
+        /**
+         * Generator Transformations & Linear Scaling
+         */
+        function generateRandomMagicSquare() {
+            if (state.isAnimating) return;
+            // Pick random start (1..12) and step (1..5)
+            const start = Math.floor(Math.random() * 12) + 1;
+            const step = Math.floor(Math.random() * 5) + 1;
+
+            let matrix = BASE_LO_SHU.map(row => row.map(n => start + (n - 1) * step));
+
+            // Apply random dihedral symmetry (0..3 rotations, optional flip)
+            const rotations = Math.floor(Math.random() * 4);
+            for (let r = 0; r < rotations; r++) {
+                matrix = rotateMatrix90(matrix);
+            }
+            if (Math.random() > 0.5) {
+                matrix = matrix.map(row => [...row].reverse());
+            }
+
+            state.grid = matrix;
+            state.solutionGrid = matrix.map(r => [...r]);
+            state.targetSum = matrix[0].reduce((a, b) => a + b, 0);
+            state.orientationLabel = `Generated (Start: ${start}, Step: +${step})`;
+
+            document.getElementById('input-start').value = start;
+            document.getElementById('input-step').value = step;
+            document.getElementById('input-target-sum').value = state.targetSum;
+
+            render(true);
+        }
+
+        function rotateMatrix90(m) {
+            return [
+                [m[2][0], m[1][0], m[0][0]],
+                [m[2][1], m[1][1], m[0][1]],
+                [m[2][2], m[1][2], m[0][2]]
+            ];
+        }
+
+        function rotateGrid() {
+            if (state.isAnimating) return;
+            state.grid = rotateMatrix90(state.grid);
+            state.solutionGrid = state.grid.map(r => [...r]);
+            state.orientationLabel = 'Rotated 90° Clockwise';
+            render(true);
+        }
+
+        function reflectHorizontal() {
+            if (state.isAnimating) return;
+            state.grid = state.grid.map(row => [...row].reverse());
+            state.solutionGrid = state.grid.map(r => [...r]);
+            state.orientationLabel = 'Reflected Horizontally';
+            render(true);
+        }
+
+        function reflectVertical() {
+            if (state.isAnimating) return;
+            state.grid = [...state.grid].reverse();
+            state.solutionGrid = state.grid.map(r => [...r]);
+            state.orientationLabel = 'Reflected Vertically';
+            render(true);
+        }
+
+        function applyTargetSum() {
+            if (state.isAnimating) return;
+            const input = document.getElementById('input-target-sum');
+            const hint = document.getElementById('target-sum-hint');
+            const val = parseInt(input.value, 10);
+
+            if (isNaN(val)) return;
+
+            if (val % 3 !== 0) {
+                hint.className = 'text-[11px] text-rose-600 font-medium';
+                hint.textContent = 'For integer consecutive squares, Target Sum must be divisible by 3 (e.g., 15, 18, 21, 30).';
+                return;
+            }
+
+            hint.className = 'text-[11px] text-slate-400';
+            hint.textContent = 'Any multiple of 3 generates consecutive integers centered at Sum ÷ 3.';
+
+            const center = val / 3;
+            const start = center - 4;
+            const matrix = BASE_LO_SHU.map(row => row.map(n => start + (n - 1)));
+
+            state.grid = matrix;
+            state.solutionGrid = matrix.map(r => [...r]);
+            state.targetSum = val;
+            state.orientationLabel = `Target Sum ${val} (Consecutive ${start} to ${start + 8})`;
+
+            document.getElementById('input-start').value = start;
+            document.getElementById('input-step').value = 1;
+            render(true);
+        }
+
+        function applyCustomSequence() {
+            if (state.isAnimating) return;
+            const start = parseInt(document.getElementById('input-start').value, 10);
+            const step = parseInt(document.getElementById('input-step').value, 10);
+
+            if (isNaN(start) || isNaN(step) || step === 0) return;
+
+            const matrix = BASE_LO_SHU.map(row => row.map(n => start + (n - 1) * step));
+            state.grid = matrix;
+            state.solutionGrid = matrix.map(r => [...r]);
+            state.targetSum = matrix[0].reduce((a, b) => a + b, 0);
+            state.orientationLabel = `Arithmetic Sequence (a=${start}, d=${step})`;
+
+            document.getElementById('input-target-sum').value = state.targetSum;
+            render(true);
+        }
+
+        /**
+         * Interactive Puzzle Mode Functions
+         */
+        function startNewPuzzle(difficulty) {
+            // Generate a fresh valid magic square
+            const start = difficulty === 'easy' ? 1 : Math.floor(Math.random() * 6) + 1;
+            const step = difficulty === 'easy' ? 1 : Math.floor(Math.random() * 2) + 1;
+            let matrix = BASE_LO_SHU.map(row => row.map(n => start + (n - 1) * step));
+
+            const rotations = Math.floor(Math.random() * 4);
+            for (let r = 0; r < rotations; r++) matrix = rotateMatrix90(matrix);
+            if (Math.random() > 0.5) matrix = matrix.map(row => [...row].reverse());
+
+            state.solutionGrid = matrix.map(r => [...r]);
+            state.targetSum = matrix[0].reduce((a, b) => a + b, 0);
+
+            // Hide 4 cells for Easy, 6 cells for Hard
+            const blanksCount = difficulty === 'easy' ? 4 : 6;
+            const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+            // Shuffle indices
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            const hiddenSet = new Set(indices.slice(0, blanksCount));
+
+            state.lockedCells = Array(9).fill(false);
+            state.grid = [
+                [null, null, null],
+                [null, null, null],
+                [null, null, null]
+            ];
+
+            for (let i = 0; i < 9; i++) {
+                const r = Math.floor(i / 3);
+                const c = i % 3;
+                if (!hiddenSet.has(i)) {
+                    state.grid[r][c] = state.solutionGrid[r][c];
+                    state.lockedCells[i] = true;
+                }
+            }
+
+            state.orientationLabel = `Puzzle (${difficulty === 'easy' ? 'Easy' : 'Hard'}) — Target ${state.targetSum}`;
+            render(false);
+        }
+
+        function clearBoardForSandbox() {
+            state.grid = [
+                [null, null, null],
+                [null, null, null],
+                [null, null, null]
+            ];
+            state.lockedCells = Array(9).fill(false);
+            state.targetSum = null;
+            state.orientationLabel = 'Custom Sandbox Mode';
+            render(false);
+        }
+
+        function revealPuzzleSolution() {
+            state.grid = state.solutionGrid.map(r => [...r]);
+            state.targetSum = state.grid[0].reduce((a, b) => a + b, 0);
+            render(true);
+        }
+
+        function handlePuzzleInput(r, c, rawValue) {
+            state.grid[r][c] = rawValue === '' ? null : Number(rawValue);
+            evaluateMagicSquare();
+        }
+
+        /**
+         * Line Highlighting on Hover / Click of Sum Badges
+         */
+        function highlightLine(lineKey) {
+            const indices = LINE_INDICES[lineKey];
+            if (!indices) return;
+
+            // Clear previous non-pinned highlights
+            for (let i = 0; i < 9; i++) {
+                document.getElementById(`cell-box-${i}`).classList.remove('cell-highlighted');
+            }
+
+            indices.forEach(idx => {
+                document.getElementById(`cell-box-${idx}`).classList.add('cell-highlighted');
+            });
+        }
+
+        function clearHighlight() {
+            for (let i = 0; i < 9; i++) {
+                document.getElementById(`cell-box-${i}`).classList.remove('cell-highlighted');
+            }
+            if (state.pinnedLine) {
+                highlightLine(state.pinnedLine);
+            }
+        }
+
+        function togglePinLine(lineKey) {
+            if (state.pinnedLine === lineKey) {
+                state.pinnedLine = null;
+                clearHighlight();
+            } else {
+                state.pinnedLine = lineKey;
+                highlightLine(lineKey);
+            }
+        }
+
+        /**
+         * Animated Step-by-Step Siamese Method Demonstration
+         */
+        async function playSiameseAnimation() {
+            if (state.isAnimating) return;
+            if (state.mode !== 'generator') switchMode('generator');
+
+            state.isAnimating = true;
+            const btn = document.getElementById('btn-animate-siamese');
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            // Reset to empty 3x3 board
+            state.grid = [
+                [null, null, null],
+                [null, null, null],
+                [null, null, null]
+            ];
+            state.targetSum = 15;
+            state.orientationLabel = 'Siamese Method Construction...';
+            render(false);
+
+            const step1El = document.getElementById('step-1');
+            const step2El = document.getElementById('step-2');
+            const step3El = document.getElementById('step-3');
+
+            const highlightStep = (el) => {
+                [step1El, step2El, step3El].forEach(s => s.classList.remove('bg-indigo-50', 'border-indigo-300'));
+                if (el) el.classList.add('bg-indigo-50', 'border-indigo-300');
+            };
+
+            // Siamese algorithm coordinates for 3x3
+            let r = 0;
+            let c = 1; // Top-center
+
+            for (let num = 1; num <= 9; num++) {
+                if (num === 1) {
+                    highlightStep(step1El);
+                }
+
+                state.grid[r][c] = num;
+                const flatIdx = r * 3 + c;
+                render(false);
+
+                // Pop-in current placed cell
+                const valDiv = document.getElementById(`cell-val-${flatIdx}`);
+                valDiv.classList.remove('animate-pop-in');
+                void valDiv.offsetWidth;
+                valDiv.classList.add('animate-pop-in');
+
+                await new Promise(res => setTimeout(res, 550));
+
+                // Compute next position: Up & Right
+                const nextR = (r - 1 + 3) % 3;
+                const nextC = (c + 1) % 3;
+
+                if (state.grid[nextR][nextC] !== null) {
+                    // Collision: Move down
+                    highlightStep(step3El);
+                    r = (r + 1) % 3;
+                } else {
+                    highlightStep(step2El);
+                    r = nextR;
+                    c = nextC;
+                }
+            }
+
+            highlightStep(null);
+            state.solutionGrid = state.grid.map(row => [...row]);
+            state.orientationLabel = 'Classic Lo Shu (Siamese Method)';
+            render(false);
+
+            state.isAnimating = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        /**
+         * Copy formatted 3x3 square to clipboard using execCommand fallback
+         */
+        function copyGridToClipboard() {
+            const rowsText = state.grid.map(row => 
+                row.map(v => String(v ?? '?').padStart(3, ' ')).join(' ')
+            ).join('\n');
+            const text = `3x3 Magic Square (Sum = ${state.targetSum ?? '?'}):\n${rowsText}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                const btnText = document.getElementById('copy-btn-text');
+                btnText.textContent = 'Copied!';
+                setTimeout(() => { btnText.textContent = 'Copy'; }, 1800);
+            } catch (err) {
+                console.error('Copy failed', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Boot application
+        window.addEventListener('DOMContentLoaded', () => {
+            initGridDOM();
+            render(true);
+        });
+    </script>
+</body>
+</html>
