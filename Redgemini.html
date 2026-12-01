@@ -1,0 +1,2109 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>RED ECLIPSE — 3D Arena & Parkour Shooter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- GSAP (v3.12.2) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- Tone.js (v14.8.49) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --eclipse-crimson: #ff2a55;
+            --eclipse-cyan: #00f0ff;
+            --eclipse-amber: #ffb800;
+            --eclipse-violet: #9d4edd;
+            --eclipse-bg: #070811;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            min-height: -webkit-fill-available;
+            background-color: var(--eclipse-bg);
+            color: #f8fafc;
+            font-family: 'Rajdhani', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: none;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', system-ui, sans-serif;
+        }
+
+        .glass-card {
+            background: rgba(10, 13, 26, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 42, 85, 0.28);
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.72), inset 0 0 18px rgba(0, 240, 255, 0.05);
+        }
+
+        .glass-pill {
+            background: rgba(10, 13, 26, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+
+        .text-glow-crimson {
+            text-shadow: 0 0 14px rgba(255, 42, 85, 0.75), 0 0 28px rgba(255, 42, 85, 0.35);
+        }
+
+        .text-glow-cyan {
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+        }
+
+        .btn-action {
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+
+        @media (hover: hover) {
+            .btn-action:hover {
+                transform: translateY(-1px);
+                border-color: var(--eclipse-cyan);
+                box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+            }
+        }
+
+        #canvas-host {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        #canvas-host canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+
+        .safe-top {
+            padding-top: max(8px, env(safe-area-inset-top, 8px));
+        }
+
+        .safe-bottom {
+            padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+        }
+
+        /* Virtual Sticks */
+        .stick-base {
+            touch-action: none;
+            background: radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(10, 13, 26, 0.72) 76%);
+            border: 2px solid rgba(0, 240, 255, 0.42);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.16);
+        }
+
+        .stick-knob {
+            touch-action: none;
+            will-change: transform;
+        }
+
+        .scroll-panel {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+
+        /* Crosshair & Damage Flash */
+        #damage-vignette {
+            background: radial-gradient(circle, transparent 52%, rgba(255, 20, 60, 0.52) 100%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease-out;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden select-none">
+
+    <!-- 3D Arena Viewport -->
+    <div id="canvas-host"></div>
+
+    <!-- Damage & Shield Vignette -->
+    <div id="damage-vignette" class="fixed inset-0 z-10"></div>
+
+    <!-- Center Dynamic Crosshair (Active in Gameplay) -->
+    <div id="hud-crosshair" class="fixed inset-0 z-20 pointer-events-none hidden items-center justify-center">
+        <div class="relative w-8 h-8 flex items-center justify-center">
+            <div id="crosshair-ring" class="w-6 h-6 rounded-full border border-cyan-300/70 transition-transform duration-75"></div>
+            <div class="w-1 h-1 rounded-full bg-rose-400 absolute"></div>
+        </div>
+    </div>
+
+    <!-- PERSISTENT TOP BAR (Compact & Non-Blocking) -->
+    <header class="fixed top-0 left-0 right-0 z-40 safe-top px-2.5 sm:px-5 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button id="btn-top-menu" type="button" class="hidden glass-pill btn-action px-2.5 py-1.5 sm:px-3.5 rounded-xl font-orbitron text-[11px] sm:text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <span>◀</span>
+                <span>MENU</span>
+            </button>
+
+            <button id="btn-top-pause" type="button" class="hidden glass-pill btn-action px-2.5 py-1.5 sm:px-3.5 rounded-xl font-orbitron text-[11px] sm:text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <span>❚❚</span>
+                <span class="hidden sm:inline">PAUSE</span>
+            </button>
+
+            <button id="btn-open-gdd" type="button" class="glass-pill btn-action px-2.5 py-1.5 sm:px-3.5 rounded-xl font-orbitron text-[11px] sm:text-xs font-bold text-rose-300 border-rose-500/35 flex items-center gap-1.5">
+                <span>📘</span>
+                <span>GDD &amp; DOCS</span>
+            </button>
+
+            <button id="btn-open-save" type="button" class="glass-pill btn-action px-2.5 py-1.5 sm:px-3.5 rounded-xl font-orbitron text-[11px] sm:text-xs font-bold text-emerald-300 border-emerald-500/35 hidden sm:flex items-center gap-1.5">
+                <span>💾</span>
+                <span>ARMORY &amp; SAVE</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="glass-pill px-2.5 py-1.5 rounded-xl font-orbitron text-[11px] sm:text-xs flex items-center gap-1.5">
+                <span class="text-slate-400 hidden md:inline">CYCLE:</span>
+                <span id="hud-cycle-badge" class="text-amber-300 font-bold">DAWN</span>
+            </div>
+
+            <div class="glass-pill px-2.5 py-1.5 rounded-xl font-orbitron text-[11px] sm:text-xs flex items-center gap-1.5">
+                <span class="text-slate-400">★</span>
+                <span id="top-best-score" class="text-cyan-300 font-bold">00000</span>
+            </div>
+
+            <button id="btn-mute-audio" type="button" class="glass-pill btn-action px-2.5 py-1.5 rounded-xl font-orbitron text-[11px] sm:text-xs font-bold text-white flex items-center gap-1">
+                <span id="mute-icon">🔊</span>
+                <span id="mute-label" class="hidden sm:inline">AUDIO</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- IN-GAME NON-BLOCKING HUD & MOBILE/DESKTOP CONTROLS -->
+    <div id="gameplay-hud" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between px-2.5 sm:px-5 pt-12 sm:pt-14 safe-bottom">
+        
+        <!-- Top Telemetry Row -->
+        <div class="grid grid-cols-3 gap-2 max-w-5xl w-full mx-auto items-start">
+            <!-- Health + 6-Charge Impulse Meter -->
+            <div class="glass-pill rounded-2xl p-2 sm:p-2.5">
+                <div class="flex justify-between items-center text-[10px] sm:text-xs font-orbitron mb-1">
+                    <span class="text-rose-400 font-bold">HP</span>
+                    <span id="hud-hp" class="text-white font-extrabold">100</span>
+                </div>
+                <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden mb-2 border border-slate-800">
+                    <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-150" style="width: 100%;"></div>
+                </div>
+
+                <!-- 6 Impulse Charges -->
+                <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-orbitron text-cyan-300 mb-1">
+                    <span id="hud-parkour-state">IMPULSE</span>
+                    <span id="hud-impulse-count">6/6</span>
+                </div>
+                <div id="hud-impulse-bars" class="grid grid-cols-6 gap-1">
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                    <div class="h-1.5 rounded-sm bg-cyan-400"></div>
+                </div>
+            </div>
+
+            <!-- Arena / Wave / Boss Status -->
+            <div class="glass-pill rounded-2xl p-2 sm:p-2.5 text-center">
+                <div id="hud-arena-name" class="font-orbitron text-[9px] sm:text-[11px] font-bold text-amber-300 truncate">SOLARIS FOUNDRY</div>
+                <div class="flex items-center justify-center gap-2 mt-0.5 font-orbitron text-[10px] sm:text-xs">
+                    <span class="text-slate-300">W<strong id="hud-wave" class="text-white">1</strong></span>
+                    <span class="text-slate-600">|</span>
+                    <span id="hud-kills" class="text-rose-400 font-bold">0 KILLS</span>
+                </div>
+                <div id="boss-bar-wrap" class="hidden mt-1.5">
+                    <div class="text-[9px] font-orbitron text-rose-400 font-extrabold tracking-wider mb-0.5">ARCH-DEMON LORD</div>
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-rose-500/50">
+                        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Score & Active Weapon -->
+            <div class="glass-pill rounded-2xl p-2 sm:p-2.5 text-right">
+                <div class="font-orbitron text-[9px] sm:text-[10px] text-cyan-300 font-bold">SCORE</div>
+                <div id="hud-score" class="font-orbitron text-sm sm:text-xl font-black text-white leading-tight">00000</div>
+                <div class="mt-1 flex items-center justify-end gap-1.5 font-orbitron text-[10px] sm:text-xs">
+                    <span id="hud-weapon-name" class="text-amber-300 font-bold truncate">PULSE RIFLE</span>
+                    <span id="hud-ammo" class="text-slate-300">∞</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Controls Deck: Left Move Stick, Center Quick Weapon Strip, Right Aim Pad + Action Buttons -->
+        <div id="touch-deck" class="flex items-end justify-between w-full max-w-6xl mx-auto gap-2 pb-1 pointer-events-none">
+            
+            <!-- LEFT: Movement Thumbstick + Jump/Slide -->
+            <div class="flex flex-col items-center gap-2 pointer-events-auto">
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-mob-jump" type="button" class="btn-action glass-pill px-3 py-2 rounded-xl font-orbitron text-[10px] sm:text-xs font-extrabold text-cyan-300 border-cyan-400/40">
+                        ▲ JUMP
+                    </button>
+                    <button id="btn-mob-slide" type="button" class="btn-action glass-pill px-3 py-2 rounded-xl font-orbitron text-[10px] sm:text-xs font-extrabold text-amber-300 border-amber-400/40">
+                        ▼ SLIDE
+                    </button>
+                </div>
+
+                <div id="move-stick-base" class="stick-base relative w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center">
+                    <div id="move-stick-knob" class="stick-knob w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-cyan-300 to-blue-600 border-2 border-white/80 shadow-lg pointer-events-none"></div>
+                </div>
+                <span class="font-orbitron text-[9px] tracking-widest text-cyan-300/75">MOVE</span>
+            </div>
+
+            <!-- CENTER: Compact Weapon Switcher Pill Row -->
+            <div class="hidden md:flex items-center gap-1.5 glass-pill px-2.5 py-1.5 rounded-2xl pointer-events-auto mb-1">
+                <button type="button" data-wep="0" class="wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold bg-cyan-500/30 text-cyan-200 border border-cyan-400/50">1 PULSE</button>
+                <button type="button" data-wep="1" class="wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold text-slate-300">2 SHOTGUN</button>
+                <button type="button" data-wep="2" class="wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold text-slate-300">3 ROCKET</button>
+                <button type="button" data-wep="3" class="wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold text-slate-300">4 ECLIPSE</button>
+            </div>
+
+            <!-- RIGHT: Aim/Look Pad + Dash/Alt/Fire -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-mob-dash" type="button" class="btn-action glass-pill px-2.5 py-2 rounded-xl font-orbitron text-[10px] sm:text-xs font-extrabold text-emerald-300 border-emerald-400/40">
+                        ⚡ DASH
+                    </button>
+                    <button id="btn-mob-alt" type="button" class="btn-action glass-pill px-2.5 py-2 rounded-xl font-orbitron text-[10px] sm:text-xs font-extrabold text-purple-300 border-purple-400/40">
+                        ✦ ALT
+                    </button>
+                    <button id="btn-mob-switch" type="button" class="btn-action glass-pill px-2.5 py-2 rounded-xl font-orbitron text-[10px] sm:text-xs font-extrabold text-amber-300 border-amber-400/40">
+                        ↻ WPN
+                    </button>
+                </div>
+
+                <div class="flex items-end gap-2">
+                    <!-- Touch Look Pad -->
+                    <div id="aim-stick-base" class="stick-base relative w-20 h-20 sm:w-24 sm:h-24 rounded-full border-rose-400/45 flex items-center justify-center">
+                        <div id="aim-stick-knob" class="stick-knob w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-rose-400 to-purple-700 border-2 border-white/80 pointer-events-none"></div>
+                    </div>
+
+                    <!-- Primary FIRE Button -->
+                    <button id="btn-mob-fire" type="button" class="btn-action w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-rose-500 to-red-700 border-2 border-rose-300/80 shadow-[0_0_24px_rgba(255,42,85,0.5)] flex flex-col items-center justify-center font-orbitron font-black text-white">
+                        <span class="text-sm sm:text-base">FIRE</span>
+                        <span class="text-[8px] tracking-widest text-rose-100">HOLD</span>
+                    </button>
+                </div>
+                <span class="font-orbitron text-[9px] tracking-widest text-rose-300/75">AIM / LOOK</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN LAUNCHER & LOADOUT SCREEN -->
+    <main id="launcher-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-5 pt-12 sm:pt-14 scroll-panel">
+        <div id="launcher-panel" class="glass-card w-full max-w-6xl rounded-3xl p-4 sm:p-6 md:p-7 my-auto">
+            
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-800/80">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 font-orbitron text-[10px] tracking-widest mb-1">
+                        <span>THREE.JS • TONE.JS • GSAP • PARKOUR ARENA FPS</span>
+                    </div>
+                    <h1 class="font-orbitron text-2xl sm:text-4xl font-black tracking-tight text-white text-glow-crimson">
+                        RED <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-cyan-300">ECLIPSE</span>
+                    </h1>
+                    <p class="text-slate-300 text-xs sm:text-sm mt-0.5">
+                        High-velocity parkour arena shooter with 6-charge impulse dashes, wall-runs, slides, 4 weapons, and Doom-style demon sieges.
+                    </p>
+                </div>
+
+                <!-- Difficulty & Mobile Controls Toggle -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex p-1 rounded-xl bg-slate-950/90 border border-slate-800 gap-1">
+                        <button type="button" data-diff="casual" class="diff-opt btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] sm:text-xs font-bold text-slate-400">CASUAL</button>
+                        <button type="button" data-diff="tactical" class="diff-opt btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] sm:text-xs font-bold bg-rose-600 text-white">TACTICAL</button>
+                        <button type="button" data-diff="nightmare" class="diff-opt btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] sm:text-xs font-bold text-slate-400">NIGHTMARE</button>
+                    </div>
+
+                    <button id="btn-toggle-touch-hud" type="button" class="btn-action glass-pill px-3 py-1.5 rounded-xl font-orbitron text-[10px] sm:text-xs font-bold text-cyan-300">
+                        PAD: <span id="touch-hud-status">AUTO</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3-Column Configurator: Arenas/Missions, Operative Class, Weapons & Upgrades -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
+                
+                <!-- Column 1: Arena / Mission Selection -->
+                <div class="bg-slate-950/65 border border-slate-800/90 rounded-2xl p-3.5">
+                    <div class="font-orbitron text-xs font-bold text-amber-300 tracking-wider mb-2.5 flex items-center justify-between">
+                        <span>1. SELECT ARENA / MISSION</span>
+                        <span id="mission-clear-badge" class="text-[10px] text-emerald-400"></span>
+                    </div>
+                    <div class="space-y-2" id="mission-list">
+                        <button type="button" data-mission="0" class="mission-card btn-action w-full text-left p-2.5 rounded-xl border border-amber-400/70 bg-amber-500/15">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>01. SOLARIS FOUNDRY</span>
+                                <span class="text-amber-300 text-[10px]">DAWN/SOLAR</span>
+                            </div>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Sunlit industrial parkour walls, jump pads, and agile striker drones.</p>
+                        </button>
+
+                        <button type="button" data-mission="1" class="mission-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>02. CRIMSON CITADEL</span>
+                                <span class="text-cyan-300 text-[10px]">ECLIPSE NIGHT</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Neon-lit tactical fortress with heavy siege stalkers and tight wall-runs.</p>
+                        </button>
+
+                        <button type="button" data-mission="2" class="mission-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>03. ABYSSAL BREACH</span>
+                                <span class="text-rose-400 text-[10px]">DEMON + BOSS</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Doom-inspired hellfire arena culminating in the Arch-Demon Lord boss fight.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Column 2: Operative Class Selection -->
+                <div class="bg-slate-950/65 border border-slate-800/90 rounded-2xl p-3.5">
+                    <div class="font-orbitron text-xs font-bold text-cyan-300 tracking-wider mb-2.5">
+                        2. OPERATIVE CLASS
+                    </div>
+                    <div class="space-y-2" id="class-list">
+                        <button type="button" data-class="vanguard" class="class-card btn-action w-full text-left p-2.5 rounded-xl border border-cyan-400/70 bg-cyan-500/15">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>VANGUARD</span>
+                                <span class="text-cyan-300 text-[10px]">110 HP • FAST IMPULSE</span>
+                            </div>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Balanced parkour specialist with rapid impulse charge regeneration.</p>
+                        </button>
+
+                        <button type="button" data-class="phantom" class="class-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>PHANTOM</span>
+                                <span class="text-purple-300 text-[10px]">90 HP • +30% SPEED</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">High-mobility runner excelling at wall-runs, slides, and air-dashes.</p>
+                        </button>
+
+                        <button type="button" data-class="hellbreaker" class="class-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60">
+                            <div class="flex justify-between items-center font-orbitron text-xs font-bold text-white">
+                                <span>HELLBREAKER</span>
+                                <span class="text-rose-400 text-[10px]">140 HP • +25% DMG</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Heavy juggernaut built for demon sieges, rockets, and boss battles.</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Column 3: Arsenal & Quick Upgrade -->
+                <div class="bg-slate-950/65 border border-slate-800/90 rounded-2xl p-3.5 flex flex-col justify-between">
+                    <div>
+                        <div class="font-orbitron text-xs font-bold text-rose-400 tracking-wider mb-2.5 flex items-center justify-between">
+                            <span>3. ARSENAL &amp; UPGRADES</span>
+                            <span id="upgrade-pts-badge" class="text-amber-300 text-[10px]">0 PTS</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                            <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+                                <div class="font-orbitron text-[10px] text-cyan-300 font-bold">PULSE RIFLE</div>
+                                <div class="text-slate-400">Rapid auto + piercing burst</div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+                                <div class="font-orbitron text-[10px] text-amber-300 font-bold">SCATTER SHOTGUN</div>
+                                <div class="text-slate-400">6-pellet close blast</div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+                                <div class="font-orbitron text-[10px] text-rose-400 font-bold">ROCKET LAUNCHER</div>
+                                <div class="text-slate-400">AoE splash warheads</div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+                                <div class="font-orbitron text-[10px] text-purple-300 font-bold">ECLIPSE ROD</div>
+                                <div class="text-slate-400">High-energy beam + shock alt</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-2.5 flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-2">
+                            <span class="text-[11px] text-slate-300 font-semibold">Core Weapon LVL <strong id="weap-lvl-label" class="text-amber-300 font-orbitron">1</strong></span>
+                            <button id="btn-upgrade-weapon" type="button" class="btn-action px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 font-orbitron text-[10px] font-bold">
+                                UPGRADE (1 PT)
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btn-deploy-game" type="button" class="btn-action mt-3 w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rose-500 via-red-600 to-amber-500 text-white font-orbitron font-black text-sm sm:text-base tracking-wider shadow-lg shadow-rose-600/35">
+                        DEPLOY TO ARENA ▶
+                    </button>
+                </div>
+            </div>
+
+            <!-- Controls & Achievements Strip -->
+            <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div>
+                    <strong class="text-cyan-300">DESKTOP:</strong> WASD Move • Mouse Aim • Left/Right Click Fire/Alt • Space Jump • Shift Dash • C Slide • 1-4 Weapons
+                </div>
+                <div id="achievements-summary" class="font-orbitron text-[10px] text-emerald-300">
+                    ACHIEVEMENTS: 0/4 UNLOCKED
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- GAME DESIGN DOCUMENT (GDD) MODAL -->
+    <div id="gdd-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-card max-w-4xl w-full max-h-[88dvh] rounded-3xl p-4 sm:p-6 flex flex-col border border-cyan-400/40">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <div>
+                    <span class="font-orbitron text-[10px] text-cyan-300 tracking-widest">STAGE A • DESIGN &amp; ARCHITECTURE</span>
+                    <h2 class="font-orbitron text-lg sm:text-2xl font-black text-white">RED ECLIPSE — GAME DESIGN DOCUMENT</h2>
+                </div>
+                <button id="btn-close-gdd" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 font-orbitron text-xs font-bold text-white">
+                    ✕ CLOSE
+                </button>
+            </div>
+
+            <div class="scroll-panel mt-3 space-y-4 pr-1 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <section class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
+                    <h3 class="font-orbitron text-xs sm:text-sm font-bold text-rose-400 mb-1">1. Concept, Vision &amp; Target Audience</h3>
+                    <p><strong>Red Eclipse</strong> merges high-momentum arena parkour inspired by the Linux arena shooter <em>Red Eclipse</em> with relentless wave-based demon encounters and boss pressure inspired by <em>Doom II</em>. Engineered for Android/iOS touchscreens and desktop browsers using Three.js, Tone.js, GSAP, and pure ES6+ with zero server dependencies.</p>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
+                    <h3 class="font-orbitron text-xs sm:text-sm font-bold text-cyan-300 mb-1">2. Parkour Physics &amp; 6-Charge Impulse System</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Impulse Meter (0–6 Charges):</strong> Powers ground dashes, mid-air dashes, and slide bursts. Regenerates rapidly on ground/slide (~1.4/s) and steadily in mid-air (~0.55/s).</li>
+                        <li><strong>Wall-Run Boost:</strong> Grazing near perimeter arena walls while airborne or moving grants horizontal momentum, subtle lift, and an active <em>WALL-RUN</em> indicator.</li>
+                        <li><strong>Crouch / Slide:</strong> Lowers camera height, boosts forward velocity, and preserves momentum across arena floors.</li>
+                    </ul>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
+                    <h3 class="font-orbitron text-xs sm:text-sm font-bold text-amber-300 mb-1">3. Arenas, Enemies, Boss &amp; Four-Weapon Arsenal</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li><strong>Arenas:</strong> <em>Solaris Foundry</em> (sunlit solar cycle), <em>Crimson Citadel</em> (eclipse night), and <em>Abyssal Breach</em> (demon storm + <strong>Arch-Demon Lord</strong> boss).</li>
+                        <li><strong>Weapons:</strong> <em>Pulse Rifle</em> (rapid auto), <em>Scatter Shotgun</em> (6-pellet burst), <em>Rocket Launcher</em> (explosive splash radius), and <em>Eclipse Rod</em> (high-velocity piercing beam + shockwave alt).</li>
+                    </ul>
+                </section>
+
+                <section class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
+                    <h3 class="font-orbitron text-xs sm:text-sm font-bold text-emerald-300 mb-1">4. GitHub Pages Deployment &amp; Save System</h3>
+                    <p>Upload this single <code>index.html</code> file (or rename <code>red_eclipse.html</code> to <code>index.html</code>) to any GitHub repository and enable <strong>Settings → Pages → Deploy from branch</strong>. Progress, upgrades, achievements, and settings persist automatically in <code>localStorage</code>.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- ARMORY, ACHIEVEMENTS & SAVE MANAGER MODAL -->
+    <div id="save-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-card max-w-xl w-full rounded-3xl p-4 sm:p-6 border border-emerald-400/40">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                <h2 class="font-orbitron text-lg sm:text-xl font-black text-white">ARMORY, ACHIEVEMENTS &amp; SAVE</h2>
+                <button id="btn-close-save" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 font-orbitron text-xs font-bold text-white">✕</button>
+            </div>
+
+            <div class="mt-3 space-y-3 text-xs sm:text-sm">
+                <div class="flex items-center justify-between bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                    <div>
+                        <div class="font-orbitron text-xs text-amber-300 font-bold">UPGRADE POINTS AVAILABLE</div>
+                        <div class="text-slate-400 text-xs">Earned by clearing waves &amp; arenas</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="modal-upgrade-pts" class="font-orbitron text-lg font-black text-white">0</span>
+                        <button id="btn-modal-upgrade" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-orbitron text-xs font-extrabold">+ WEAPON LVL</button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                    <div class="font-orbitron text-xs text-cyan-300 font-bold mb-2">ACHIEVEMENTS</div>
+                    <div id="achievements-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                    <span class="text-slate-300">Touch Sensitivity: <strong id="sens-label" class="text-cyan-300">1.0x</strong></span>
+                    <input id="sens-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" class="w-32 accent-cyan-400">
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button id="btn-reset-save" type="button" class="btn-action px-3.5 py-2 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-300 font-orbitron text-xs font-bold">
+                        RESET ALL PROGRESS
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="glass-card max-w-sm w-full rounded-3xl p-6 text-center border border-amber-400/40">
+            <h2 class="font-orbitron text-2xl font-black text-white mb-2">PAUSED</h2>
+            <p class="text-slate-300 text-xs sm:text-sm mb-5">Arena combat suspended. Ready to re-engage?</p>
+            <div class="flex flex-col gap-2.5">
+                <button id="btn-pause-resume" type="button" class="btn-action w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 font-orbitron font-black text-sm">RESUME</button>
+                <button id="btn-pause-restart" type="button" class="btn-action w-full py-3 rounded-xl bg-slate-800 text-white font-orbitron font-bold text-sm">RESTART ARENA</button>
+                <button id="btn-pause-menu" type="button" class="btn-action w-full py-3 rounded-xl bg-slate-900 text-slate-300 font-orbitron font-bold text-sm">MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- END SCREEN (VICTORY / GAME OVER) -->
+    <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div id="end-card" class="glass-card max-w-md w-full rounded-3xl p-6 text-center border border-rose-500/45">
+            <div id="end-tag" class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 font-orbitron text-[11px] font-bold mb-2">ARENA COMPLETE</div>
+            <h2 id="end-title" class="font-orbitron text-2xl sm:text-3xl font-black text-white mb-1">VICTORY</h2>
+            <p id="end-desc" class="text-slate-300 text-xs sm:text-sm mb-4">Sector cleared and upgrade points awarded.</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-5">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+                    <div class="text-[10px] font-orbitron text-slate-400">SCORE</div>
+                    <div id="end-score" class="font-orbitron text-base sm:text-lg font-black text-cyan-300 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+                    <div class="text-[10px] font-orbitron text-slate-400">KILLS</div>
+                    <div id="end-kills" class="font-orbitron text-base sm:text-lg font-black text-rose-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+                    <div class="text-[10px] font-orbitron text-slate-400">UPG PTS</div>
+                    <div id="end-pts" class="font-orbitron text-base sm:text-lg font-black text-amber-300 mt-0.5">+0</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="btn-end-replay" type="button" class="btn-action flex-1 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-orbitron font-black text-xs sm:text-sm">PLAY AGAIN</button>
+                <button id="btn-end-menu" type="button" class="btn-action flex-1 py-3 rounded-xl bg-slate-800 text-white font-orbitron font-bold text-xs sm:text-sm">MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * RED ECLIPSE — STANDALONE 3D ARENA & PARKOUR SHOOTER (THREE.JS + TONE.JS + GSAP)
+         * ============================================================================
+         */
+
+        const STORAGE_KEY = 'red_eclipse_save_v1';
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        function getViewport() {
+            const vv = window.visualViewport;
+            const w = Math.max(1, Math.floor((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 360));
+            const h = Math.max(1, Math.floor((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 640));
+            return { w, h };
+        }
+
+        function bindTap(elOrId, fn) {
+            const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+            if (!el) return;
+            let last = 0;
+            const run = (e) => {
+                const now = performance.now();
+                if (now - last < 200) return;
+                last = now;
+                fn(e);
+            };
+            el.addEventListener('pointerdown', run);
+            el.addEventListener('click', run);
+        }
+
+        // ============================================================================
+        // 1. PERSISTENT SAVE SYSTEM (LOCALSTORAGE)
+        // ============================================================================
+        const ACHIEVEMENT_DEFS = [
+            { id: 'first_blood', title: 'First Eclipse', desc: 'Eliminate 15 hostile targets' },
+            { id: 'parkour_ace', title: 'Impulse Runner', desc: 'Trigger 12 impulse dashes' },
+            { id: 'citadel_clear', title: 'Citadel Breaker', desc: 'Clear Crimson Citadel' },
+            { id: 'demon_slayer', title: 'Arch-Demon Slayer', desc: 'Defeat the Arch-Demon Lord' }
+        ];
+
+        const DefaultSave = () => ({
+            bestScore: 0,
+            totalKills: 0,
+            totalDashes: 0,
+            completedMissions: [],
+            upgradePoints: 0,
+            weaponLevel: 1,
+            muted: false,
+            touchHudMode: 'auto', // 'auto' | 'on' | 'off'
+            sensitivity: 1.0,
+            achievements: []
+        });
+
+        let SaveData = DefaultSave();
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    SaveData = { ...DefaultSave(), ...parsed };
+                }
+            } catch (_) {
+                SaveData = DefaultSave();
+            }
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(SaveData));
+            } catch (_) {}
+            refreshSaveUI();
+        }
+
+        function unlockAchievement(id) {
+            if (!SaveData.achievements.includes(id)) {
+                SaveData.achievements.push(id);
+                persistSave();
+            }
+        }
+
+        function refreshSaveUI() {
+            document.getElementById('top-best-score').textContent = String(SaveData.bestScore).padStart(5, '0');
+            document.getElementById('upgrade-pts-badge').textContent = `${SaveData.upgradePoints} PTS`;
+            document.getElementById('modal-upgrade-pts').textContent = SaveData.upgradePoints;
+            document.getElementById('weap-lvl-label').textContent = SaveData.weaponLevel;
+            document.getElementById('achievements-summary').textContent = `ACHIEVEMENTS: ${SaveData.achievements.length}/${ACHIEVEMENT_DEFS.length} UNLOCKED`;
+            document.getElementById('touch-hud-status').textContent = SaveData.touchHudMode.toUpperCase();
+            document.getElementById('sens-label').textContent = `${SaveData.sensitivity.toFixed(1)}x`;
+            document.getElementById('sens-slider').value = SaveData.sensitivity;
+
+            const cleared = SaveData.completedMissions.length;
+            document.getElementById('mission-clear-badge').textContent = cleared > 0 ? `${cleared}/3 CLEARED` : '';
+
+            const achList = document.getElementById('achievements-list');
+            achList.innerHTML = ACHIEVEMENT_DEFS.map(a => {
+                const done = SaveData.achievements.includes(a.id);
+                return `
+                    <div class="p-2 rounded-xl border ${done ? 'border-emerald-400/50 bg-emerald-950/35 text-emerald-200' : 'border-slate-800 bg-slate-950/60 text-slate-500'}">
+                        <div class="font-orbitron text-[10px] font-bold">${done ? '✓ ' : '○ '}${a.title}</div>
+                        <div class="text-[11px] opacity-80">${a.desc}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ============================================================================
+        // 2. NON-BLOCKING PROCEDURAL AUDIO ENGINE (TONE.JS)
+        // ============================================================================
+        class EclipseAudio {
+            constructor() {
+                this.ready = false;
+                this.starting = false;
+                this.loop = null;
+            }
+
+            init() {
+                if (this.ready || this.starting || typeof Tone === 'undefined') return;
+                this.starting = true;
+                try {
+                    const p = Tone.start();
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => this._setup()).catch(() => { this.starting = false; });
+                    } else {
+                        this._setup();
+                    }
+                } catch (_) {
+                    this.starting = false;
+                }
+            }
+
+            _setup() {
+                if (this.ready) return;
+                try {
+                    this.master = new Tone.Gain(SaveData.muted ? 0 : 0.42).toDestination();
+
+                    this.shotSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sawtooth' },
+                        envelope: { attack: 0.004, decay: 0.07, sustain: 0, release: 0.03 }
+                    }).connect(this.master);
+                    this.shotSynth.volume.value = -12;
+
+                    this.boomSynth = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.004, decay: 0.24, sustain: 0, release: 0.05 }
+                    }).connect(this.master);
+                    this.boomSynth.volume.value = -8;
+
+                    this.dashSynth = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.005, decay: 0.11, sustain: 0, release: 0.04 }
+                    }).connect(this.master);
+                    this.dashSynth.volume.value = -10;
+
+                    this.pickupSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.1 }
+                    }).connect(this.master);
+                    this.pickupSynth.volume.value = -9;
+
+                    this.bass = new Tone.MonoSynth({
+                        oscillator: { type: 'sawtooth' },
+                        filter: { Q: 4, type: 'lowpass', rolloff: -24 },
+                        envelope: { attack: 0.01, decay: 0.14, sustain: 0.12, release: 0.06 },
+                        filterEnvelope: { attack: 0.01, decay: 0.1, sustain: 0.15, release: 0.1, baseFrequency: 95, octaves: 2 }
+                    }).connect(this.master);
+                    this.bass.volume.value = -18;
+
+                    const seq = ['D2', 'D2', 'A2', 'D2', 'F2', 'F2', 'G2', 'A2'];
+                    let idx = 0;
+                    this.loop = new Tone.Loop((time) => {
+                        try {
+                            if (!SaveData.muted && Game.state === 'PLAYING') {
+                                this.bass.triggerAttackRelease(seq[idx % seq.length], '16n', time);
+                                idx++;
+                            }
+                        } catch (_) {}
+                    }, '8n');
+
+                    Tone.Transport.bpm.value = 132;
+                    if (Tone.Transport.state !== 'started') Tone.Transport.start();
+                    this.loop.start(0);
+                    this.ready = true;
+                } catch (_) {}
+                finally {
+                    this.starting = false;
+                }
+            }
+
+            syncMute() {
+                try {
+                    if (this.master && this.master.gain) {
+                        this.master.gain.value = SaveData.muted ? 0 : 0.42;
+                    }
+                } catch (_) {}
+                document.getElementById('mute-icon').textContent = SaveData.muted ? '🔇' : '🔊';
+                document.getElementById('mute-label').textContent = SaveData.muted ? 'MUTED' : 'AUDIO';
+            }
+
+            playShot(freq = 'C5') {
+                if (!this.ready || SaveData.muted) return;
+                try { this.shotSynth.triggerAttackRelease(freq, '32n'); } catch (_) {}
+            }
+
+            playExplosion() {
+                if (!this.ready || SaveData.muted) return;
+                try { this.boomSynth.triggerAttackRelease('8n'); } catch (_) {}
+            }
+
+            playDash() {
+                if (!this.ready || SaveData.muted) return;
+                try { this.dashSynth.triggerAttackRelease('G4', '16n'); } catch (_) {}
+            }
+
+            playPickup() {
+                if (!this.ready || SaveData.muted) return;
+                try {
+                    const now = Tone.now();
+                    this.pickupSynth.triggerAttackRelease('A4', '16n', now);
+                    this.pickupSynth.triggerAttackRelease('E5', '16n', now + 0.05);
+                } catch (_) {}
+            }
+        }
+
+        const audio = new EclipseAudio();
+
+        // ============================================================================
+        // 3. GAME STATE, MISSIONS, CLASSES & WEAPONS CONFIG
+        // ============================================================================
+        const MISSIONS = [
+            {
+                id: 0,
+                name: 'SOLARIS FOUNDRY',
+                waves: 3,
+                arenaHalf: 24,
+                wallHeight: 8.5,
+                cycleName: 'SOLAR DAWN',
+                skyColor: 0x181c36,
+                fogColor: 0x1a1e3b,
+                floorColor: 0x1e2438,
+                gridMain: 0xffb800,
+                gridSub: 0x2d3756,
+                hasBoss: false
+            },
+            {
+                id: 1,
+                name: 'CRIMSON CITADEL',
+                waves: 4,
+                arenaHalf: 25,
+                wallHeight: 9.5,
+                cycleName: 'ECLIPSE NIGHT',
+                skyColor: 0x090814,
+                fogColor: 0x0b0818,
+                floorColor: 0x131124,
+                gridMain: 0xff2a55,
+                gridSub: 0x28183d,
+                hasBoss: false
+            },
+            {
+                id: 2,
+                name: 'ABYSSAL BREACH',
+                waves: 4,
+                arenaHalf: 26,
+                wallHeight: 10.5,
+                cycleName: 'DEMON STORM',
+                skyColor: 0x140509,
+                fogColor: 0x19060b,
+                floorColor: 0x1d0b10,
+                gridMain: 0xff3b1f,
+                gridSub: 0x3b1018,
+                hasBoss: true
+            }
+        ];
+
+        const CLASSES = {
+            vanguard: { name: 'VANGUARD', maxHp: 110, speedMult: 1.0, impulseRegenMult: 1.25, dmgMult: 1.0 },
+            phantom: { name: 'PHANTOM', maxHp: 90, speedMult: 1.28, impulseRegenMult: 1.15, dmgMult: 1.05 },
+            hellbreaker: { name: 'HELLBREAKER', maxHp: 140, speedMult: 0.94, impulseRegenMult: 1.0, dmgMult: 1.25 }
+        };
+
+        const DIFFICULTIES = {
+            casual: { enemyHpMult: 0.75, enemySpeedMult: 0.8, enemyDmgMult: 0.65, scoreMult: 1.0 },
+            tactical: { enemyHpMult: 1.0, enemySpeedMult: 1.0, enemyDmgMult: 1.0, scoreMult: 1.4 },
+            nightmare: { enemyHpMult: 1.4, enemySpeedMult: 1.25, enemyDmgMult: 1.45, scoreMult: 2.0 }
+        };
+
+        const WEAPONS = [
+            { id: 0, name: 'PULSE RIFLE', cooldown: 0.13, ammoMax: Infinity, color: 0x00f0ff },
+            { id: 1, name: 'SCATTER SHOTGUN', cooldown: 0.55, ammoMax: 32, color: 0xffb800 },
+            { id: 2, name: 'ROCKET LAUNCHER', cooldown: 0.72, ammoMax: 16, color: 0xff2a55 },
+            { id: 3, name: 'ECLIPSE ROD', cooldown: 0.34, ammoMax: 24, color: 0xc084fc }
+        ];
+
+        const Game = {
+            state: 'MENU', // 'MENU' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'GAMEOVER'
+            missionIdx: 0,
+            classKey: 'vanguard',
+            difficultyKey: 'tactical',
+            weaponIdx: 0,
+            ammo: [Infinity, 24, 10, 18],
+            score: 0,
+            kills: 0,
+            wave: 1,
+            hp: 100,
+            maxHp: 100,
+            impulse: 6.0, // Max 6.0 charges
+            slideTimer: 0,
+            wallRunSide: 0, // -1 left wall, +1 right wall, 0 none
+            keys: {},
+            moveVec: { x: 0, y: 0, active: false },
+            aimVec: { x: 0, y: 0, active: false },
+            firing: false,
+            cycleTimer: 0
+        };
+
+        // ============================================================================
+        // 4. THREE.JS 3D ARENA, PARKOUR PHYSICS, WEAPONS & DEMON BOSS ENGINE
+        // ============================================================================
+        const ArenaEngine = (() => {
+            let scene, camera, renderer;
+            let playerObj, gunMesh;
+            let arenaGroup, gridFloor, ambientLight, dirLight, rimLight;
+            let yaw = 0, pitch = 0.08;
+            let vel = new THREE.Vector3();
+            let grounded = true;
+            let fireCooldown = 0;
+            let spawnCooldown = 0;
+            let waveRemainingToSpawn = 0;
+
+            let projectiles = [];
+            let enemies = [];
+            let pickups = [];
+            let particles = [];
+            let boss = null;
+            let initialized = false;
+
+            function init() {
+                if (initialized) return;
+                const host = document.getElementById('canvas-host');
+                const { w, h } = getViewport();
+
+                scene = new THREE.Scene();
+                const m = MISSIONS[Game.missionIdx];
+                scene.background = new THREE.Color(m.skyColor);
+                scene.fog = new THREE.FogExp2(m.fogColor, 0.014);
+
+                camera = new THREE.PerspectiveCamera(72, w / h, 0.1, 180);
+
+                try {
+                    renderer = new THREE.WebGLRenderer({
+                        antialias: !isTouchDevice,
+                        powerPreference: 'high-performance'
+                    });
+                    renderer.setSize(w, h);
+                    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                    host.appendChild(renderer.domElement);
+                } catch (err) {
+                    console.warn('WebGL init error:', err);
+                    return;
+                }
+
+                ambientLight = new THREE.AmbientLight(0x64748b, 1.35);
+                scene.add(ambientLight);
+
+                dirLight = new THREE.DirectionalLight(0xfff1d6, 1.6);
+                dirLight.position.set(18, 28, 16);
+                scene.add(dirLight);
+
+                rimLight = new THREE.PointLight(0xff2a55, 2.2, 55);
+                rimLight.position.set(-14, 9, -14);
+                scene.add(rimLight);
+
+                arenaGroup = new THREE.Group();
+                scene.add(arenaGroup);
+
+                playerObj = new THREE.Group();
+                playerObj.position.set(0, 1.7, 14);
+                scene.add(playerObj);
+
+                // First-person / Over-shoulder Weapon Viewmodel
+                const gunGeo = new THREE.BoxGeometry(0.18, 0.2, 0.72);
+                const gunMat = new THREE.MeshStandardMaterial({
+                    color: 0x1e293b,
+                    emissive: 0x00f0ff,
+                    emissiveIntensity: 0.45,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+                gunMesh = new THREE.Mesh(gunGeo, gunMat);
+                gunMesh.position.set(0.32, -0.26, -0.58);
+                camera.add(gunMesh);
+                scene.add(camera);
+
+                buildArenaGeometry(MISSIONS[Game.missionIdx]);
+                initialized = true;
+            }
+
+            function buildArenaGeometry(mission) {
+                while (arenaGroup.children.length > 0) {
+                    arenaGroup.remove(arenaGroup.children[0]);
+                }
+
+                const half = mission.arenaHalf;
+                const size = half * 2;
+
+                // Arena Floor
+                const floorGeo = new THREE.BoxGeometry(size, 1, size);
+                const floorMat = new THREE.MeshStandardMaterial({
+                    color: mission.floorColor,
+                    roughness: 0.6,
+                    metalness: 0.35
+                });
+                const floor = new THREE.Mesh(floorGeo, floorMat);
+                floor.position.set(0, -0.5, 0);
+                arenaGroup.add(floor);
+
+                // Neon Grid Overlay
+                gridFloor = new THREE.GridHelper(size, 24, mission.gridMain, mission.gridSub);
+                gridFloor.position.y = 0.02;
+                arenaGroup.add(gridFloor);
+
+                // Perimeter Parkour Wall-Run Walls
+                const wallMat = new THREE.MeshStandardMaterial({
+                    color: 0x14182b,
+                    emissive: mission.gridMain,
+                    emissiveIntensity: 0.18,
+                    metalness: 0.7,
+                    roughness: 0.3,
+                    transparent: true,
+                    opacity: 0.88
+                });
+
+                const nWall = new THREE.Mesh(new THREE.BoxGeometry(size, mission.wallHeight, 1), wallMat);
+                nWall.position.set(0, mission.wallHeight / 2, -half);
+
+                const sWall = new THREE.Mesh(new THREE.BoxGeometry(size, mission.wallHeight, 1), wallMat);
+                sWall.position.set(0, mission.wallHeight / 2, half);
+
+                const wWall = new THREE.Mesh(new THREE.BoxGeometry(1, mission.wallHeight, size), wallMat);
+                wWall.position.set(-half, mission.wallHeight / 2, 0);
+
+                const eWall = new THREE.Mesh(new THREE.BoxGeometry(1, mission.wallHeight, size), wallMat);
+                eWall.position.set(half, mission.wallHeight / 2, 0);
+
+                arenaGroup.add(nWall, sWall, wWall, eWall);
+
+                // Arena Cover Pillars & Parkour Ramps
+                const pillarMat = new THREE.MeshStandardMaterial({
+                    color: 0x1e253d,
+                    emissive: 0x00f0ff,
+                    emissiveIntensity: 0.14,
+                    metalness: 0.75,
+                    roughness: 0.25
+                });
+                const offsets = [
+                    [-9, -9], [9, -9], [-9, 9], [9, 9], [0, 0]
+                ];
+                offsets.forEach(([px, pz], idx) => {
+                    const h = idx === 4 ? 3.2 : 5.2;
+                    const w = idx === 4 ? 3.6 : 2.6;
+                    const pil = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), pillarMat);
+                    pil.position.set(px, h / 2, pz);
+                    arenaGroup.add(pil);
+                });
+
+                scene.background = new THREE.Color(mission.skyColor);
+                scene.fog = new THREE.FogExp2(mission.fogColor, 0.013);
+            }
+
+            function clearDynamicEntities() {
+                if (!scene) return;
+                projectiles.forEach(p => scene.remove(p.mesh));
+                enemies.forEach(e => scene.remove(e.mesh));
+                pickups.forEach(pk => scene.remove(pk.mesh));
+                particles.forEach(pt => scene.remove(pt.mesh));
+                if (boss && boss.mesh) scene.remove(boss.mesh);
+                projectiles = [];
+                enemies = [];
+                pickups = [];
+                particles = [];
+                boss = null;
+            }
+
+            function startMission() {
+                init();
+                onResize();
+                clearDynamicEntities();
+
+                const mission = MISSIONS[Game.missionIdx];
+                const cls = CLASSES[Game.classKey];
+                buildArenaGeometry(mission);
+
+                Game.state = 'PLAYING';
+                Game.weaponIdx = 0;
+                Game.ammo = [Infinity, 24 + SaveData.weaponLevel * 4, 10 + SaveData.weaponLevel * 2, 18 + SaveData.weaponLevel * 3];
+                Game.score = 0;
+                Game.kills = 0;
+                Game.wave = 1;
+                Game.maxHp = cls.maxHp;
+                Game.hp = cls.maxHp;
+                Game.impulse = 6.0;
+                Game.slideTimer = 0;
+                Game.wallRunSide = 0;
+                Game.cycleTimer = 0;
+
+                playerObj.position.set(0, 1.7, mission.arenaHalf - 5);
+                vel.set(0, 0, 0);
+                yaw = 0;
+                pitch = 0.06;
+                grounded = true;
+                fireCooldown = 0;
+                spawnCooldown = 0.3;
+                waveRemainingToSpawn = 6 + Game.wave * 3;
+
+                document.getElementById('boss-bar-wrap').classList.add('hidden');
+                syncWeaponHUD();
+                updateHUD();
+            }
+
+            function syncWeaponHUD() {
+                const w = WEAPONS[Game.weaponIdx];
+                document.getElementById('hud-weapon-name').textContent = w.name;
+                document.getElementById('hud-ammo').textContent = Number.isFinite(Game.ammo[Game.weaponIdx]) ? Game.ammo[Game.weaponIdx] : '∞';
+                if (gunMesh && gunMesh.material) {
+                    gunMesh.material.emissive.setHex(w.color);
+                }
+                document.querySelectorAll('.wep-chip').forEach((chip, i) => {
+                    chip.className = i === Game.weaponIdx
+                        ? 'wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold bg-cyan-500/30 text-cyan-200 border border-cyan-400/50'
+                        : 'wep-chip btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] font-bold text-slate-300';
+                });
+            }
+
+            function cycleWeapon(dir = 1) {
+                Game.weaponIdx = (Game.weaponIdx + dir + WEAPONS.length) % WEAPONS.length;
+                syncWeaponHUD();
+            }
+
+            function selectWeapon(idx) {
+                if (idx >= 0 && idx < WEAPONS.length) {
+                    Game.weaponIdx = idx;
+                    syncWeaponHUD();
+                }
+            }
+
+            // Parkour Actions: Jump, Slide, Impulse Dash
+            function doJump() {
+                if (Game.state !== 'PLAYING') return;
+                if (grounded) {
+                    vel.y = 10.5;
+                    grounded = false;
+                    audio.playDash();
+                } else if (Game.wallRunSide !== 0) {
+                    // Wall-jump boost
+                    vel.y = 11.2;
+                    vel.x = -Game.wallRunSide * 11.5;
+                    Game.wallRunSide = 0;
+                    audio.playDash();
+                } else if (Game.impulse >= 1.0) {
+                    // Air impulse boost jump
+                    Game.impulse -= 1.0;
+                    SaveData.totalDashes++;
+                    if (SaveData.totalDashes >= 12) unlockAchievement('parkour_ace');
+                    vel.y = 9.8;
+                    audio.playDash();
+                }
+            }
+
+            function doSlide() {
+                if (Game.state !== 'PLAYING') return;
+                if (Game.impulse >= 1.0 && Game.slideTimer <= 0) {
+                    Game.impulse -= 1.0;
+                    SaveData.totalDashes++;
+                    if (SaveData.totalDashes >= 12) unlockAchievement('parkour_ace');
+                    Game.slideTimer = 0.65;
+
+                    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+                    vel.x += forward.x * 16.5;
+                    vel.z += forward.z * 16.5;
+                    audio.playDash();
+                }
+            }
+
+            function doImpulseDash() {
+                if (Game.state !== 'PLAYING' || Game.impulse < 1.0) return;
+                Game.impulse -= 1.0;
+                SaveData.totalDashes++;
+                if (SaveData.totalDashes >= 12) unlockAchievement('parkour_ace');
+
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+                let moveX = Game.moveVec.active ? Game.moveVec.x : 0;
+                let moveZ = Game.moveVec.active ? -Game.moveVec.y : 0;
+                if (Game.keys['KeyA'] || Game.keys['ArrowLeft']) moveX -= 1;
+                if (Game.keys['KeyD'] || Game.keys['ArrowRight']) moveX += 1;
+                if (Game.keys['KeyW'] || Game.keys['ArrowUp']) moveZ -= 1;
+                if (Game.keys['KeyS'] || Game.keys['ArrowDown']) moveZ += 1;
+
+                const dir = new THREE.Vector3()
+                    .addScaledVector(right, moveX)
+                    .addScaledVector(forward, -moveZ);
+                if (dir.lengthSq() < 0.01) dir.copy(forward);
+                dir.normalize();
+
+                vel.x = dir.x * 24.5;
+                vel.z = dir.z * 24.5;
+                if (!grounded) vel.y = Math.max(vel.y, 4.2);
+
+                audio.playDash();
+                spawnBurst(playerObj.position, 0x00f0ff, 8);
+            }
+
+            function triggerFire(isAlt = false) {
+                if (Game.state !== 'PLAYING' || fireCooldown > 0) return;
+
+                const w = WEAPONS[Game.weaponIdx];
+                if (Number.isFinite(Game.ammo[Game.weaponIdx])) {
+                    if (Game.ammo[Game.weaponIdx] <= 0) {
+                        // Fallback to Pulse Rifle if special ammo empty
+                        Game.weaponIdx = 0;
+                        syncWeaponHUD();
+                        return;
+                    }
+                    Game.ammo[Game.weaponIdx]--;
+                    syncWeaponHUD();
+                }
+
+                fireCooldown = isAlt ? w.cooldown * 1.45 : w.cooldown;
+
+                const dir = new THREE.Vector3();
+                camera.getWorldDirection(dir);
+                dir.normalize();
+
+                const origin = playerObj.position.clone().addScaledVector(dir, 1.1);
+                const clsDmg = CLASSES[Game.classKey].dmgMult * (1 + (SaveData.weaponLevel - 1) * 0.16);
+
+                if (Game.weaponIdx === 0) {
+                    // Pulse Rifle
+                    audio.playShot('C5');
+                    spawnProjectile(origin, dir, 68, 22 * clsDmg, 0x00f0ff, 0.22, false);
+                } else if (Game.weaponIdx === 1) {
+                    // Scatter Shotgun (6 pellets)
+                    audio.playShot('G3');
+                    const count = isAlt ? 9 : 6;
+                    for (let i = 0; i < count; i++) {
+                        const spread = dir.clone().add(new THREE.Vector3(
+                            (Math.random() - 0.5) * 0.16,
+                            (Math.random() - 0.5) * 0.14,
+                            (Math.random() - 0.5) * 0.16
+                        )).normalize();
+                        spawnProjectile(origin, spread, 56, 15 * clsDmg, 0xffb800, 0.18, false);
+                    }
+                } else if (Game.weaponIdx === 2) {
+                    // Rocket Launcher (splash damage)
+                    audio.playShot('E3');
+                    spawnProjectile(origin, dir, 38, 68 * clsDmg, 0xff2a55, 0.42, true);
+                } else if (Game.weaponIdx === 3) {
+                    // Eclipse Rod (high-speed piercing beam bolt)
+                    audio.playShot('A5');
+                    spawnProjectile(origin, dir, 95, (isAlt ? 62 : 42) * clsDmg, 0xc084fc, isAlt ? 0.36 : 0.24, isAlt);
+                }
+
+                // Crosshair kick
+                const ring = document.getElementById('crosshair-ring');
+                if (ring) {
+                    ring.style.transform = 'scale(1.35)';
+                    setTimeout(() => { if (ring) ring.style.transform = 'scale(1)'; }, 80);
+                }
+            }
+
+            function spawnProjectile(pos, dir, speed, damage, color, radius, splash) {
+                const geo = new THREE.SphereGeometry(radius, 8, 8);
+                const mat = new THREE.MeshBasicMaterial({ color });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.copy(pos);
+                scene.add(mesh);
+                projectiles.push({
+                    mesh,
+                    vel: dir.clone().multiplyScalar(speed),
+                    damage,
+                    radius,
+                    splash,
+                    life: 2.2
+                });
+            }
+
+            function spawnEnemy() {
+                const mission = MISSIONS[Game.missionIdx];
+                const diff = DIFFICULTIES[Game.difficultyKey];
+                const half = mission.arenaHalf - 3;
+
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 8 + Math.random() * (half - 8);
+                const ex = Math.cos(angle) * dist;
+                const ez = Math.sin(angle) * dist;
+
+                const isDemon = mission.id === 2 || Math.random() < 0.45;
+                const geo = isDemon
+                    ? new THREE.DodecahedronGeometry(1.05, 0)
+                    : new THREE.OctahedronGeometry(0.95, 0);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: isDemon ? 0x2a0810 : 0x10182b,
+                    emissive: isDemon ? 0xff2a55 : 0x00f0ff,
+                    emissiveIntensity: 0.6,
+                    roughness: 0.3,
+                    metalness: 0.7
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(ex, 1.3, ez);
+                scene.add(mesh);
+
+                enemies.push({
+                    mesh,
+                    hp: (isDemon ? 65 : 45) * diff.enemyHpMult,
+                    radius: 1.25,
+                    speed: (isDemon ? 6.2 : 7.6) * diff.enemySpeedMult,
+                    atkTimer: 1.2 + Math.random()
+                });
+            }
+
+            function spawnBoss() {
+                const mission = MISSIONS[Game.missionIdx];
+                const diff = DIFFICULTIES[Game.difficultyKey];
+                const geo = new THREE.IcosahedronGeometry(2.6, 1);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: 0x2b0510,
+                    emissive: 0xff1e42,
+                    emissiveIntensity: 0.85,
+                    wireframe: false,
+                    roughness: 0.2,
+                    metalness: 0.8
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(0, 3.0, -mission.arenaHalf + 6);
+                scene.add(mesh);
+
+                boss = {
+                    mesh,
+                    hp: 520 * diff.enemyHpMult,
+                    maxHp: 520 * diff.enemyHpMult,
+                    radius: 3.0,
+                    speed: 5.5 * diff.enemySpeedMult,
+                    fireTimer: 1.5
+                };
+                document.getElementById('boss-bar-wrap').classList.remove('hidden');
+            }
+
+            function spawnPickup(pos, kind) {
+                const colors = { hp: 0x22c55e, ammo: 0xffb800, impulse: 0x00f0ff };
+                const geo = new THREE.BoxGeometry(0.75, 0.75, 0.75);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: colors[kind] || 0x00f0ff,
+                    emissive: colors[kind] || 0x00f0ff,
+                    emissiveIntensity: 0.75
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(pos.x, 0.8, pos.z);
+                scene.add(mesh);
+                pickups.push({ mesh, kind, life: 16 });
+            }
+
+            function spawnBurst(pos, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+                    const mat = new THREE.MeshBasicMaterial({ color });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(pos);
+                    scene.add(mesh);
+                    particles.push({
+                        mesh,
+                        vel: new THREE.Vector3(
+                            (Math.random() - 0.5) * 12,
+                            2 + Math.random() * 9,
+                            (Math.random() - 0.5) * 12
+                        ),
+                        life: 0.45
+                    });
+                }
+            }
+
+            function damagePlayer(amount) {
+                if (Game.state !== 'PLAYING') return;
+                const dmg = amount * DIFFICULTIES[Game.difficultyKey].enemyDmgMult;
+                Game.hp = Math.max(0, Game.hp - dmg);
+                audio.playExplosion();
+
+                const vig = document.getElementById('damage-vignette');
+                if (vig) {
+                    vig.style.opacity = '1';
+                    setTimeout(() => { if (vig) vig.style.opacity = '0'; }, 150);
+                }
+                if (typeof gsap !== 'undefined') {
+                    gsap.fromTo('#canvas-host', { x: -7, y: 4 }, { x: 0, y: 0, duration: 0.22, clearProps: 'transform' });
+                }
+
+                if (Game.hp <= 0) {
+                    finishMission(false);
+                }
+            }
+
+            function finishMission(victory) {
+                Game.state = victory ? 'VICTORY' : 'GAMEOVER';
+                Game.firing = false;
+
+                const mission = MISSIONS[Game.missionIdx];
+                const finalScore = Math.floor(Game.score);
+                const ptsEarned = victory ? (2 + Game.missionIdx) : Math.floor(Game.kills / 8);
+
+                if (finalScore > SaveData.bestScore) SaveData.bestScore = finalScore;
+                SaveData.totalKills += Game.kills;
+                SaveData.upgradePoints += ptsEarned;
+
+                if (SaveData.totalKills >= 15) unlockAchievement('first_blood');
+                if (victory) {
+                    if (!SaveData.completedMissions.includes(mission.id)) {
+                        SaveData.completedMissions.push(mission.id);
+                    }
+                    if (mission.id === 1) unlockAchievement('citadel_clear');
+                    if (mission.id === 2) unlockAchievement('demon_slayer');
+                }
+                persistSave();
+
+                document.getElementById('end-tag').textContent = victory ? 'SECTOR CLEARED' : 'OPERATIVE DOWN';
+                document.getElementById('end-title').textContent = victory ? 'VICTORY' : 'GAME OVER';
+                document.getElementById('end-desc').textContent = victory
+                    ? `${mission.name} secured! Upgrade points added to your armory.`
+                    : `Overwhelmed in ${mission.name}. Refine your parkour & weapons and retry.`;
+                document.getElementById('end-score').textContent = finalScore;
+                document.getElementById('end-kills').textContent = Game.kills;
+                document.getElementById('end-pts').textContent = `+${ptsEarned}`;
+
+                const modal = document.getElementById('end-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function updateHUD() {
+                document.getElementById('hud-hp').textContent = Math.ceil(Game.hp);
+                document.getElementById('hud-hp-bar').style.width = `${Math.max(0, Math.min(100, (Game.hp / Game.maxHp) * 100))}%`;
+                document.getElementById('hud-score').textContent = String(Math.floor(Game.score)).padStart(5, '0');
+                document.getElementById('hud-wave').textContent = Game.wave;
+                document.getElementById('hud-kills').textContent = `${Game.kills} KILLS`;
+
+                const fullCharges = Math.floor(Game.impulse);
+                document.getElementById('hud-impulse-count').textContent = `${fullCharges}/6`;
+                const bars = document.getElementById('hud-impulse-bars').children;
+                for (let i = 0; i < bars.length; i++) {
+                    bars[i].className = i < fullCharges
+                        ? 'h-1.5 rounded-sm bg-cyan-400'
+                        : 'h-1.5 rounded-sm bg-slate-800';
+                }
+
+                let pState = grounded ? 'GROUND' : 'AIRBORNE';
+                if (Game.slideTimer > 0) pState = 'SLIDE BOOST';
+                else if (Game.wallRunSide !== 0) pState = 'WALL-RUN';
+                document.getElementById('hud-parkour-state').textContent = pState;
+
+                if (boss) {
+                    document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+                }
+            }
+
+            function applyLookDelta(dx, dy) {
+                const sens = 0.0042 * SaveData.sensitivity;
+                yaw -= dx * sens;
+                pitch = Math.max(-1.15, Math.min(1.15, pitch - dy * sens));
+            }
+
+            function onResize() {
+                if (!camera || !renderer) return;
+                const { w, h } = getViewport();
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+
+            function update(dt) {
+                if (!initialized || !renderer || !scene || !camera) return;
+
+                const mission = MISSIONS[Game.missionIdx];
+                const cls = CLASSES[Game.classKey];
+                const diff = DIFFICULTIES[Game.difficultyKey];
+
+                // Dynamic Day / Night / Storm Lighting Cycle
+                Game.cycleTimer += dt * 0.06;
+                const sunFactor = (Math.sin(Game.cycleTimer) + 1) * 0.5;
+                if (dirLight) {
+                    dirLight.intensity = 0.85 + sunFactor * 1.1;
+                }
+                const cycleLabels = ['SOLAR DAY', 'ECLIPSE DUSK', 'VOID NIGHT', 'DAWN SURGE'];
+                document.getElementById('hud-cycle-badge').textContent = cycleLabels[Math.floor(Game.cycleTimer) % cycleLabels.length];
+
+                // Menu Camera Orbit
+                if (Game.state !== 'PLAYING') {
+                    const t = performance.now() * 0.00045;
+                    camera.position.set(Math.cos(t) * 20, 9.5, Math.sin(t) * 20);
+                    camera.lookAt(0, 1.5, 0);
+                    renderer.render(scene, camera);
+                    return;
+                }
+
+                // 1) Impulse Meter Regeneration (Fast on ground/slide, slower in air)
+                const regenRate = (grounded || Game.slideTimer > 0) ? 1.45 : 0.55;
+                Game.impulse = Math.min(6.0, Game.impulse + dt * regenRate * cls.impulseRegenMult);
+
+                if (Game.slideTimer > 0) {
+                    Game.slideTimer = Math.max(0, Game.slideTimer - dt);
+                }
+
+                // 2) Aim & Look (Right Thumbstick)
+                if (Game.aimVec.active) {
+                    yaw -= Game.aimVec.x * 2.5 * SaveData.sensitivity * dt;
+                    pitch = Math.max(-1.15, Math.min(1.15, pitch - Game.aimVec.y * 1.9 * SaveData.sensitivity * dt));
+                }
+
+                // 3) Movement Input (Left Thumbstick + WASD/Arrows)
+                let inX = Game.moveVec.active ? Game.moveVec.x : 0;
+                let inZ = Game.moveVec.active ? Game.moveVec.y : 0;
+                if (Game.keys['KeyA'] || Game.keys['ArrowLeft']) inX -= 1;
+                if (Game.keys['KeyD'] || Game.keys['ArrowRight']) inX += 1;
+                if (Game.keys['KeyW'] || Game.keys['ArrowUp']) inZ += 1;
+                if (Game.keys['KeyS'] || Game.keys['ArrowDown']) inZ -= 1;
+
+                const mag = Math.hypot(inX, inZ);
+                if (mag > 1) {
+                    inX /= mag;
+                    inZ /= mag;
+                }
+
+                const forwardXZ = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const rightXZ = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+                const wishVel = new THREE.Vector3()
+                    .addScaledVector(rightXZ, inX)
+                    .addScaledVector(forwardXZ, inZ);
+                if (wishVel.lengthSq() > 1) wishVel.normalize();
+
+                const topSpeed = (Game.slideTimer > 0 ? 18.5 : 12.2) * cls.speedMult;
+                const accel = grounded ? 14.0 : 6.5;
+
+                vel.x += (wishVel.x * topSpeed - vel.x) * Math.min(1, dt * accel);
+                vel.z += (wishVel.z * topSpeed - vel.z) * Math.min(1, dt * accel);
+
+                // Gravity & Wall-Run Mechanics
+                const half = mission.arenaHalf - 1.3;
+                Game.wallRunSide = 0;
+
+                if (!grounded) {
+                    // Check proximity to East/West arena walls while airborne for wall-run boost
+                    if (playerObj.position.x > half - 1.4 && Math.abs(vel.z) > 3.5) {
+                        Game.wallRunSide = 1;
+                        vel.y = Math.max(vel.y, -1.6);
+                        vel.z *= 1.015;
+                    } else if (playerObj.position.x < -half + 1.4 && Math.abs(vel.z) > 3.5) {
+                        Game.wallRunSide = -1;
+                        vel.y = Math.max(vel.y, -1.6);
+                        vel.z *= 1.015;
+                    } else {
+                        vel.y -= 24.0 * dt;
+                    }
+                }
+
+                playerObj.position.addScaledVector(vel, dt);
+
+                // Clamp inside arena walls
+                playerObj.position.x = Math.max(-half, Math.min(half, playerObj.position.x));
+                playerObj.position.z = Math.max(-half, Math.min(half, playerObj.position.z));
+
+                // Floor & Slide Height
+                const targetEyeY = Game.slideTimer > 0 ? 1.05 : 1.72;
+                if (playerObj.position.y <= targetEyeY) {
+                    playerObj.position.y = targetEyeY;
+                    vel.y = 0;
+                    grounded = true;
+                } else {
+                    grounded = false;
+                }
+
+                // Camera Orientation + Wall-Run Tilt
+                const rollTilt = Game.wallRunSide * 0.14;
+                camera.position.copy(playerObj.position);
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+                camera.rotation.z = rollTilt;
+
+                // 4) Firing
+                fireCooldown = Math.max(0, fireCooldown - dt);
+                if (Game.firing || Game.keys['Mouse0']) {
+                    triggerFire(false);
+                }
+
+                // 5) Wave & Boss Spawning
+                spawnCooldown -= dt;
+                if (waveRemainingToSpawn > 0 && spawnCooldown <= 0 && enemies.length < 10) {
+                    spawnEnemy();
+                    waveRemainingToSpawn--;
+                    spawnCooldown = Math.max(0.55, 1.45 - Game.wave * 0.12);
+                } else if (waveRemainingToSpawn <= 0 && enemies.length === 0 && !boss) {
+                    if (Game.wave < mission.waves) {
+                        Game.wave++;
+                        Game.hp = Math.min(Game.maxHp, Game.hp + 20);
+                        waveRemainingToSpawn = 6 + Game.wave * 3;
+                        spawnCooldown = 0.8;
+                        audio.playPickup();
+                    } else if (mission.hasBoss) {
+                        spawnBoss();
+                    } else {
+                        finishMission(true);
+                        return;
+                    }
+                }
+
+                // 6) Update Projectiles
+                for (let i = projectiles.length - 1; i >= 0; i--) {
+                    const p = projectiles[i];
+                    p.life -= dt;
+                    p.mesh.position.addScaledVector(p.vel, dt);
+
+                    let hitSomething = false;
+
+                    // Check Boss Hit
+                    if (boss && p.mesh.position.distanceTo(boss.mesh.position) < boss.radius + p.radius) {
+                        boss.hp -= p.damage;
+                        hitSomething = true;
+                        spawnBurst(p.mesh.position, 0xff2a55, 6);
+                        if (boss.hp <= 0) {
+                            audio.playExplosion();
+                            spawnBurst(boss.mesh.position, 0xffb800, 24);
+                            scene.remove(boss.mesh);
+                            boss = null;
+                            document.getElementById('boss-bar-wrap').classList.add('hidden');
+                            Game.kills += 5;
+                            Game.score += 1500 * diff.scoreMult;
+                            finishMission(true);
+                            return;
+                        }
+                    }
+
+                    // Check Enemy Hits
+                    if (!hitSomething) {
+                        for (let j = enemies.length - 1; j >= 0; j--) {
+                            const en = enemies[j];
+                            if (p.mesh.position.distanceTo(en.mesh.position) < en.radius + p.radius) {
+                                en.hp -= p.damage;
+                                hitSomething = true;
+                                spawnBurst(p.mesh.position, 0x00f0ff, 5);
+
+                                if (en.hp <= 0) {
+                                    audio.playExplosion();
+                                    spawnBurst(en.mesh.position, 0xff2a55, 10);
+                                    const dropPos = en.mesh.position.clone();
+                                    scene.remove(en.mesh);
+                                    enemies.splice(j, 1);
+
+                                    Game.kills++;
+                                    Game.score += 120 * diff.scoreMult;
+                                    if (SaveData.totalKills + Game.kills >= 15) unlockAchievement('first_blood');
+
+                                    if (Math.random() < 0.34) {
+                                        const kinds = ['hp', 'ammo', 'impulse'];
+                                        spawnPickup(dropPos, kinds[Math.floor(Math.random() * kinds.length)]);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hitSomething || p.life <= 0 || Math.abs(p.mesh.position.x) > mission.arenaHalf || Math.abs(p.mesh.position.z) > mission.arenaHalf) {
+                        scene.remove(p.mesh);
+                        projectiles.splice(i, 1);
+                    }
+                }
+
+                // 7) Update Enemies
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    const en = enemies[i];
+                    const toPlayer = new THREE.Vector3().subVectors(playerObj.position, en.mesh.position);
+                    toPlayer.y = 0;
+                    const dist = toPlayer.length();
+                    if (dist > 0.1) {
+                        toPlayer.normalize();
+                        en.mesh.position.addScaledVector(toPlayer, en.speed * dt);
+                    }
+                    en.mesh.rotation.y += 2.2 * dt;
+
+                    en.atkTimer -= dt;
+                    if (dist < 2.2 && en.atkTimer <= 0) {
+                        en.atkTimer = 1.0;
+                        damagePlayer(14);
+                    }
+                }
+
+                // 8) Update Boss
+                if (boss) {
+                    const toPlayer = new THREE.Vector3().subVectors(playerObj.position, boss.mesh.position);
+                    toPlayer.y = 0;
+                    const bDist = toPlayer.length();
+                    if (bDist > 2.5) {
+                        toPlayer.normalize();
+                        boss.mesh.position.addScaledVector(toPlayer, boss.speed * dt);
+                    }
+                    boss.mesh.rotation.y += 1.6 * dt;
+                    boss.mesh.rotation.x += 0.9 * dt;
+
+                    if (bDist < 4.2) {
+                        damagePlayer(22 * dt * 2.5);
+                    }
+                }
+
+                // 9) Update Pickups
+                for (let i = pickups.length - 1; i >= 0; i--) {
+                    const pk = pickups[i];
+                    pk.life -= dt;
+                    pk.mesh.rotation.y += 3.0 * dt;
+                    if (pk.mesh.position.distanceTo(playerObj.position) < 2.3) {
+                        audio.playPickup();
+                        if (pk.kind === 'hp') Game.hp = Math.min(Game.maxHp, Game.hp + 25);
+                        else if (pk.kind === 'ammo') {
+                            Game.ammo[1] += 10;
+                            Game.ammo[2] += 4;
+                            Game.ammo[3] += 8;
+                        } else if (pk.kind === 'impulse') {
+                            Game.impulse = Math.min(6.0, Game.impulse + 2.5);
+                        }
+                        syncWeaponHUD();
+                        scene.remove(pk.mesh);
+                        pickups.splice(i, 1);
+                        continue;
+                    }
+                    if (pk.life <= 0) {
+                        scene.remove(pk.mesh);
+                        pickups.splice(i, 1);
+                    }
+                }
+
+                // 10) Update Particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const pt = particles[i];
+                    pt.life -= dt;
+                    pt.mesh.position.addScaledVector(pt.vel, dt);
+                    pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 2));
+                    if (pt.life <= 0) {
+                        scene.remove(pt.mesh);
+                        particles.splice(i, 1);
+                    }
+                }
+
+                updateHUD();
+                renderer.render(scene, camera);
+            }
+
+            return {
+                init, startMission, onResize, update,
+                doJump, doSlide, doImpulseDash,
+                triggerFire, cycleWeapon, selectWeapon, applyLookDelta
+            };
+        })();
+
+        // ============================================================================
+        // 5. UI, TOUCH STICKS, KEYBOARD & LIFECYCLE CONTROLLER
+        // ============================================================================
+        function syncTouchDeckVisibility() {
+            const deck = document.getElementById('touch-deck');
+            if (!deck) return;
+            const shouldShow = SaveData.touchHudMode === 'on' || (SaveData.touchHudMode === 'auto' && isTouchDevice);
+            deck.classList.toggle('hidden', !shouldShow);
+            deck.classList.toggle('flex', shouldShow);
+        }
+
+        function enterGameplay() {
+            audio.init();
+            Game.state = 'PLAYING';
+            document.getElementById('launcher-overlay').classList.add('hidden');
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('end-modal').classList.remove('flex');
+            document.getElementById('pause-modal').classList.add('hidden');
+            document.getElementById('pause-modal').classList.remove('flex');
+
+            document.getElementById('btn-top-menu').classList.remove('hidden');
+            document.getElementById('btn-top-pause').classList.remove('hidden');
+            document.getElementById('gameplay-hud').classList.remove('hidden');
+            document.getElementById('gameplay-hud').classList.add('flex');
+            document.getElementById('hud-crosshair').classList.remove('hidden');
+            document.getElementById('hud-crosshair').classList.add('flex');
+
+            document.getElementById('hud-arena-name').textContent = MISSIONS[Game.missionIdx].name;
+            syncTouchDeckVisibility();
+            ArenaEngine.startMission();
+        }
+
+        function returnToMenu() {
+            Game.state = 'MENU';
+            Game.firing = false;
+            Game.moveVec = { x: 0, y: 0, active: false };
+            Game.aimVec = { x: 0, y: 0, active: false };
+
+            document.getElementById('gameplay-hud').classList.add('hidden');
+            document.getElementById('gameplay-hud').classList.remove('flex');
+            document.getElementById('hud-crosshair').classList.add('hidden');
+            document.getElementById('hud-crosshair').classList.remove('flex');
+            document.getElementById('btn-top-menu').classList.add('hidden');
+            document.getElementById('btn-top-pause').classList.add('hidden');
+            document.getElementById('pause-modal').classList.add('hidden');
+            document.getElementById('pause-modal').classList.remove('flex');
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('end-modal').classList.remove('flex');
+            document.getElementById('launcher-overlay').classList.remove('hidden');
+            refreshSaveUI();
+        }
+
+        function togglePause() {
+            if (Game.state === 'PLAYING') {
+                Game.state = 'PAUSED';
+                Game.firing = false;
+                const pm = document.getElementById('pause-modal');
+                pm.classList.remove('hidden');
+                pm.classList.add('flex');
+            } else if (Game.state === 'PAUSED') {
+                Game.state = 'PLAYING';
+                const pm = document.getElementById('pause-modal');
+                pm.classList.add('hidden');
+                pm.classList.remove('flex');
+            }
+        }
+
+        function setupVirtualStick(baseId, knobId, targetVec) {
+            const base = document.getElementById(baseId);
+            const knob = document.getElementById(knobId);
+            let activeId = null;
+
+            const moveKnob = (cx, cy) => {
+                const rect = base.getBoundingClientRect();
+                const maxR = rect.width * 0.36;
+                let dx = cx - (rect.left + rect.width / 2);
+                let dy = cy - (rect.top + rect.height / 2);
+                const d = Math.hypot(dx, dy);
+                if (d > maxR) {
+                    dx = (dx / d) * maxR;
+                    dy = (dy / d) * maxR;
+                }
+                knob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+                targetVec.x = dx / maxR;
+                targetVec.y = -(dy / maxR);
+                targetVec.active = true;
+            };
+
+            const resetKnob = () => {
+                activeId = null;
+                knob.style.transform = 'translate3d(0px, 0px, 0)';
+                targetVec.x = 0;
+                targetVec.y = 0;
+                targetVec.active = false;
+            };
+
+            base.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                audio.init();
+                activeId = e.pointerId;
+                try { base.setPointerCapture(e.pointerId); } catch (_) {}
+                moveKnob(e.clientX, e.clientY);
+            });
+
+            base.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== activeId) return;
+                e.preventDefault();
+                moveKnob(e.clientX, e.clientY);
+            });
+
+            base.addEventListener('pointerup', (e) => { if (e.pointerId === activeId) resetKnob(); });
+            base.addEventListener('pointercancel', (e) => { if (e.pointerId === activeId) resetKnob(); });
+        }
+
+        function bindEvents() {
+            // Virtual Sticks
+            setupVirtualStick('move-stick-base', 'move-stick-knob', Game.moveVec);
+            setupVirtualStick('aim-stick-base', 'aim-stick-knob', Game.aimVec);
+
+            // Direct canvas drag aim on mobile/mouse
+            const host = document.getElementById('canvas-host');
+            let dragId = null, lastX = 0, lastY = 0;
+            host.addEventListener('pointerdown', (e) => {
+                if (Game.state !== 'PLAYING') return;
+                audio.init();
+                dragId = e.pointerId;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                try { host.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+            host.addEventListener('pointermove', (e) => {
+                if (e.pointerId !== dragId || Game.state !== 'PLAYING') return;
+                ArenaEngine.applyLookDelta(e.clientX - lastX, e.clientY - lastY);
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            const endDrag = (e) => { if (e.pointerId === dragId) dragId = null; };
+            host.addEventListener('pointerup', endDrag);
+            host.addEventListener('pointercancel', endDrag);
+
+            // Mobile Action Buttons
+            bindTap('btn-mob-jump', () => { audio.init(); ArenaEngine.doJump(); });
+            bindTap('btn-mob-slide', () => { audio.init(); ArenaEngine.doSlide(); });
+            bindTap('btn-mob-dash', () => { audio.init(); ArenaEngine.doImpulseDash(); });
+            bindTap('btn-mob-alt', () => { audio.init(); ArenaEngine.triggerFire(true); });
+            bindTap('btn-mob-switch', () => { audio.init(); ArenaEngine.cycleWeapon(1); });
+
+            const mobFire = document.getElementById('btn-mob-fire');
+            mobFire.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                audio.init();
+                Game.firing = true;
+                try { mobFire.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+            const stopMobFire = () => { Game.firing = false; };
+            mobFire.addEventListener('pointerup', stopMobFire);
+            mobFire.addEventListener('pointercancel', stopMobFire);
+
+            // Desktop Weapon Chips
+            document.querySelectorAll('.wep-chip').forEach(chip => {
+                bindTap(chip, () => ArenaEngine.selectWeapon(parseInt(chip.dataset.wep, 10)));
+            });
+
+            // Launcher Mission, Class & Difficulty Selection
+            document.querySelectorAll('.mission-card').forEach(card => {
+                bindTap(card, () => {
+                    audio.init();
+                    document.querySelectorAll('.mission-card').forEach(c => {
+                        c.className = 'mission-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60';
+                    });
+                    card.className = 'mission-card btn-action w-full text-left p-2.5 rounded-xl border border-amber-400/70 bg-amber-500/15';
+                    Game.missionIdx = parseInt(card.dataset.mission, 10);
+                    ArenaEngine.init();
+                });
+            });
+
+            document.querySelectorAll('.class-card').forEach(card => {
+                bindTap(card, () => {
+                    audio.init();
+                    document.querySelectorAll('.class-card').forEach(c => {
+                        c.className = 'class-card btn-action w-full text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60';
+                    });
+                    card.className = 'class-card btn-action w-full text-left p-2.5 rounded-xl border border-cyan-400/70 bg-cyan-500/15';
+                    Game.classKey = card.dataset.class;
+                });
+            });
+
+            document.querySelectorAll('.diff-opt').forEach(opt => {
+                bindTap(opt, () => {
+                    audio.init();
+                    document.querySelectorAll('.diff-opt').forEach(o => {
+                        o.className = 'diff-opt btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] sm:text-xs font-bold text-slate-400';
+                    });
+                    opt.className = 'diff-opt btn-action px-2.5 py-1 rounded-lg font-orbitron text-[10px] sm:text-xs font-bold bg-rose-600 text-white';
+                    Game.difficultyKey = opt.dataset.diff;
+                });
+            });
+
+            bindTap('btn-toggle-touch-hud', () => {
+                const order = ['auto', 'on', 'off'];
+                SaveData.touchHudMode = order[(order.indexOf(SaveData.touchHudMode) + 1) % order.length];
+                persistSave();
+                syncTouchDeckVisibility();
+            });
+
+            const upgradeFn = () => {
+                if (SaveData.upgradePoints > 0) {
+                    SaveData.upgradePoints--;
+                    SaveData.weaponLevel++;
+                    audio.playPickup();
+                    persistSave();
+                }
+            };
+            bindTap('btn-upgrade-weapon', upgradeFn);
+            bindTap('btn-modal-upgrade', upgradeFn);
+
+            bindTap('btn-deploy-game', enterGameplay);
+            bindTap('btn-top-menu', returnToMenu);
+            bindTap('btn-top-pause', togglePause);
+            bindTap('btn-pause-resume', togglePause);
+            bindTap('btn-pause-restart', enterGameplay);
+            bindTap('btn-pause-menu', returnToMenu);
+            bindTap('btn-end-replay', enterGameplay);
+            bindTap('btn-end-menu', returnToMenu);
+
+            // Modals: GDD & Save/Armory
+            bindTap('btn-open-gdd', () => {
+                const m = document.getElementById('gdd-modal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            });
+            bindTap('btn-close-gdd', () => {
+                const m = document.getElementById('gdd-modal');
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+            });
+
+            bindTap('btn-open-save', () => {
+                refreshSaveUI();
+                const m = document.getElementById('save-modal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            });
+            bindTap('btn-close-save', () => {
+                const m = document.getElementById('save-modal');
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+            });
+
+            document.getElementById('sens-slider').addEventListener('input', (e) => {
+                SaveData.sensitivity = parseFloat(e.target.value) || 1.0;
+                persistSave();
+            });
+
+            bindTap('btn-reset-save', () => {
+                SaveData = DefaultSave();
+                persistSave();
+                syncTouchDeckVisibility();
+                audio.syncMute();
+            });
+
+            bindTap('btn-mute-audio', () => {
+                audio.init();
+                SaveData.muted = !SaveData.muted;
+                persistSave();
+                audio.syncMute();
+            });
+
+            // Keyboard Controls
+            window.addEventListener('keydown', (e) => {
+                Game.keys[e.code] = true;
+                if (Game.state === 'PLAYING') {
+                    if (e.code === 'Space') { e.preventDefault(); ArenaEngine.doJump(); }
+                    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { ArenaEngine.doImpulseDash(); }
+                    if (e.code === 'KeyC' || e.code === 'ControlLeft') { ArenaEngine.doSlide(); }
+                    if (e.code === 'KeyQ') { ArenaEngine.cycleWeapon(-1); }
+                    if (e.code === 'KeyE') { ArenaEngine.triggerFire(true); }
+                    if (e.code === 'Digit1') ArenaEngine.selectWeapon(0);
+                    if (e.code === 'Digit2') ArenaEngine.selectWeapon(1);
+                    if (e.code === 'Digit3') ArenaEngine.selectWeapon(2);
+                    if (e.code === 'Digit4') ArenaEngine.selectWeapon(3);
+                }
+                if (e.code === 'Escape' || e.code === 'KeyP') {
+                    if (Game.state === 'PLAYING' || Game.state === 'PAUSED') togglePause();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                Game.keys[e.code] = false;
+            });
+
+            window.addEventListener('mousedown', (e) => {
+                if (Game.state !== 'PLAYING') return;
+                if (e.target.closest('button') || e.target.closest('.stick-base')) return;
+                audio.init();
+                if (e.button === 0) Game.firing = true;
+                if (e.button === 2) ArenaEngine.triggerFire(true);
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                if (e.button === 0) Game.firing = false;
+            });
+
+            window.addEventListener('contextmenu', (e) => {
+                if (Game.state === 'PLAYING') e.preventDefault();
+            });
+        }
+
+        // ============================================================================
+        // 6. MASTER LOOP & NON-BLOCKING BOOTSTRAP
+        // ============================================================================
+        let lastTs = performance.now();
+
+        function frameLoop(now) {
+            requestAnimationFrame(frameLoop);
+            const rawDt = (now - lastTs) / 1000;
+            lastTs = now;
+            const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+            ArenaEngine.update(dt);
+        }
+
+        function boot() {
+            loadSave();
+            refreshSaveUI();
+            audio.syncMute();
+            syncTouchDeckVisibility();
+            ArenaEngine.init();
+            bindEvents();
+
+            window.addEventListener('resize', () => ArenaEngine.onResize());
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => ArenaEngine.onResize());
+            }
+            setTimeout(() => ArenaEngine.onResize(), 150);
+            setTimeout(() => ArenaEngine.onResize(), 500);
+
+            lastTs = performance.now();
+            requestAnimationFrame(frameLoop);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
