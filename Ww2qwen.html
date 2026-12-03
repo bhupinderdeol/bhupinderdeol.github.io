@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Iron Front: Tactical WWII Combat</title>
+    <!-- CSS Framework -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 3D Graphics: Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"></script>
+    <!-- Multimedia Tools: Tone.js (Audio) & GSAP (Animation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    
+    <style>
+        body { margin: 0; overflow: hidden; background: #0f172a; font-family: 'Courier New', monospace; touch-action: none; }
+        #game-canvas { display: block; width: 100vw; height: 100vh; }
+        .ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .interactive { pointer-events: auto; }
+        .colorblind-deuteranopia { filter: url(#deuteranopia); }
+        .reduced-motion * { transition: none !important; animation: none !important; }
+        
+        #joystick-zone { position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; display: none; pointer-events: auto; backdrop-filter: blur(4px); }
+        #joystick-knob { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; background: rgba(255,255,255,0.6); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        
+        .hud-bar { height: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2); width: 220px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
+        .hud-fill { height: 100%; background: #4ade80; width: 100%; transform-origin: left; }
+        .hud-fill.danger { background: #ef4444; }
+
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+        
+        /* Glassmorphism for menus */
+        .glass-panel { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="text-gray-100 select-none">
+
+    <svg class="sr-only">
+        <filter id="deuteranopia"><feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0"/></filter>
+    </svg>
+
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-layer" class="ui-overlay flex flex-col justify-between p-4 md:p-8">
+        
+        <!-- Top HUD -->
+        <div id="hud" class="hidden flex justify-between items-start">
+            <div>
+                <div class="text-xs md:text-sm text-gray-400 tracking-widest">HULL INTEGRITY</div>
+                <div class="hud-bar"><div id="hp-bar" class="hud-fill"></div></div>
+                <div class="text-xs md:text-sm text-gray-400 mt-3 tracking-widest">MISSION: <span id="mission-name" class="text-yellow-400 font-bold">Desert Dawn</span></div>
+                <div class="text-xs text-gray-600 mt-1">FPS: <span id="fps-counter">60</span> | QUALITY: <span id="quality-display">MED</span></div>
+            </div>
+            <div class="text-right">
+                <div class="text-3xl md:text-4xl font-bold text-yellow-400 tracking-widest" id="score-display">00000</div>
+                <div class="text-xs md:text-sm text-gray-400 mt-1">HOSTILES: <span id="enemy-count" class="text-red-400 font-bold">0</span></div>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="interactive absolute inset-0 glass-panel flex flex-col items-center justify-center z-50">
+            <h1 class="text-5xl md:text-7xl font-bold text-yellow-500 mb-2 tracking-widest text-center drop-shadow-lg">IRON FRONT</h1>
+            <p class="text-gray-400 mb-8 text-center max-w-md text-sm md:text-base">Tactical WWII Armored Combat. Procedurally generated. Historically grounded.</p>
+            <button id="btn-start" class="px-8 py-3 bg-yellow-600 hover:bg-yellow-500 text-black font-bold rounded mb-4 transition-all duration-200 hover:scale-105 w-64 shadow-lg shadow-yellow-900/50">DEPLOY</button>
+            <button id="btn-upgrades" class="px-8 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded mb-4 transition-all duration-200 hover:scale-105 w-64">ARMORY</button>
+            <button id="btn-settings" class="px-8 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded mb-4 transition-all duration-200 hover:scale-105 w-64">SETTINGS</button>
+            <button id="btn-credits" class="px-8 py-3 bg-transparent border border-gray-600 hover:bg-gray-800 text-gray-300 font-bold rounded transition-all duration-200 hover:scale-105 w-64">CREDITS & HISTORY</button>
+        </div>
+
+        <!-- Mission Select -->
+        <div id="mission-select" class="interactive hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-50 p-4">
+            <h2 class="text-3xl md:text-4xl font-bold text-yellow-500 mb-6 tracking-widest">SELECT CAMPAIGN</h2>
+            <div id="mission-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl"></div>
+            <button id="btn-back-menu" class="mt-8 px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded transition-colors">BACK</button>
+        </div>
+
+        <!-- Armory -->
+        <div id="armory" class="interactive hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-50 p-4">
+            <h2 class="text-3xl md:text-4xl font-bold text-yellow-500 mb-2 tracking-widest">ARMORY</h2>
+            <p class="text-gray-400 mb-6">Requisition Points: <span id="req-points" class="text-yellow-400 font-bold text-xl">0</span></p>
+            <div id="unit-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl mb-6 overflow-y-auto max-h-[60vh] p-2"></div>
+            <button id="btn-back-menu-armory" class="px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded transition-colors">BACK</button>
+        </div>
+
+        <!-- Settings -->
+        <div id="settings" class="interactive hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-50 p-4">
+            <h2 class="text-3xl md:text-4xl font-bold text-yellow-500 mb-6 tracking-widest">SETTINGS</h2>
+            <div class="space-y-6 w-full max-w-md bg-black/30 p-6 rounded-lg border border-gray-700">
+                <div class="flex justify-between items-center">
+                    <span>Master Volume</span>
+                    <input type="range" id="vol-master" min="0" max="100" value="70" class="w-32 accent-yellow-500">
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Graphics Quality</span>
+                    <select id="quality-select" class="bg-gray-800 text-white p-2 rounded border border-gray-600 focus:border-yellow-500 outline-none">
+                        <option value="low">Low</option>
+                        <option value="med" selected>Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Colorblind Mode</span>
+                    <input type="checkbox" id="cb-colorblind" class="w-5 h-5 accent-yellow-500 rounded">
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Reduced Motion</span>
+                    <input type="checkbox" id="cb-motion" class="w-5 h-5 accent-yellow-500 rounded">
+                </div>
+                <button id="btn-reset-save" class="w-full mt-4 px-4 py-3 bg-red-900/80 hover:bg-red-800 text-white rounded text-sm font-bold transition-colors border border-red-700">RESET ALL PROGRESS</button>
+            </div>
+            <button id="btn-back-menu-settings" class="mt-8 px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded transition-colors">BACK</button>
+        </div>
+
+        <!-- Credits -->
+        <div id="credits" class="interactive hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-50 p-4">
+            <h2 class="text-3xl md:text-4xl font-bold text-yellow-500 mb-4 tracking-widest">CREDITS & HISTORY</h2>
+            <div class="max-w-2xl text-gray-300 space-y-4 text-sm leading-relaxed bg-black/40 p-6 rounded-lg border border-gray-700 overflow-y-auto max-h-[60vh]">
+                <p>This game is a tactical simulation inspired by historical armored warfare. It avoids glorification, focusing purely on engineering, strategy, and survival.</p>
+                <p><strong class="text-yellow-500">Historical Sources:</strong><br>- The National WWII Museum (nationalww2museum.org)<br>- WWII Vehicle Database (wwiivehicles.com)<br>- Imperial War Museums (iwm.org.uk)</p>
+                <p><strong class="text-yellow-500">Technical Stack:</strong><br>- <strong>Three.js</strong> (r160) for procedural 3D rendering.<br>- <strong>Tone.js</strong> for real-time Web Audio synthesis.<br>- <strong>GSAP</strong> for professional UI transitions and camera effects.<br>- All assets are generated in-code to ensure zero external download failures.</p>
+            </div>
+            <button id="btn-back-menu-credits" class="mt-8 px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded transition-colors sticky bottom-4">BACK</button>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="pause-menu" class="interactive hidden absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center z-40">
+            <h2 class="text-4xl md:text-5xl font-bold text-white mb-8 tracking-widest">PAUSED</h2>
+            <button id="btn-resume" class="px-8 py-3 bg-yellow-600 hover:bg-yellow-500 text-black font-bold rounded mb-4 w-64 transition-all hover:scale-105 shadow-lg">RESUME</button>
+            <button id="btn-quit" class="px-8 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded w-64 transition-all hover:scale-105">QUIT TO MENU</button>
+        </div>
+
+        <!-- Mission Result -->
+        <div id="mission-result" class="interactive hidden absolute inset-0 glass-panel flex flex-col items-center justify-center z-50">
+            <h2 id="result-title" class="text-4xl md:text-5xl font-bold mb-4 tracking-widest">MISSION ACCOMPLISHED</h2>
+            <p id="result-score" class="text-xl text-gray-300 mb-8">Score: 0</p>
+            <button id="btn-next-mission" class="px-8 py-3 bg-yellow-600 hover:bg-yellow-500 text-black font-bold rounded mb-4 w-64 transition-all hover:scale-105 shadow-lg">CONTINUE</button>
+            <button id="btn-result-menu" class="px-8 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded w-64 transition-all hover:scale-105">MAIN MENU</button>
+        </div>
+
+        <!-- Touch Controls -->
+        <div id="touch-controls" class="hidden interactive">
+            <div id="joystick-zone"><div id="joystick-knob"></div></div>
+            <button id="btn-fire-touch" class="absolute bottom-40 right-10 w-24 h-24 bg-red-600/40 border-2 border-red-400 rounded-full flex items-center justify-center text-white font-bold active:bg-red-500/60 backdrop-blur-sm transition-all active:scale-95">FIRE</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * IRON FRONT: TACTICAL WWII COMBAT
+ * Frameworks: Three.js (3D), Tone.js (Audio), GSAP (Animation/UI)
+ */
+
+// ==========================================
+// 1. CONFIG
+// ==========================================
+const CONFIG = {
+    quality: 'med',
+    colors: {
+        player: 0x556b2f, playerAlt: 0xd2b48c, enemy: 0x4b5320, boss: 0x2f3542, projectile: 0xffaa00,
+        fog: { desert: 0xd4a373, normandy: 0x6b705c, snow: 0xe0e1dd, urban: 0x3d405b }
+    },
+    keys: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: 'Space' },
+    cameraOffset: { x: 0, y: 16, z: 14 },
+    worldSize: 100
+};
+
+// ==========================================
+// 2. DATA
+// ==========================================
+const UNITS = {
+    sherman: { name: "M4 Sherman", hp: 100, speed: 6, damage: 25, cooldown: 800, unlockCost: 0, desc: "Reliable, balanced all-rounder." },
+    t34: { name: "T-34-85", hp: 120, speed: 7, damage: 30, cooldown: 900, unlockCost: 500, desc: "Fast, sloped armor (15% deflect chance).", deflect: 0.15 },
+    cromwell: { name: "Cromwell", hp: 90, speed: 9, damage: 20, cooldown: 600, unlockCost: 1000, desc: "Very fast, high fire rate." },
+    firefly: { name: "Firefly", hp: 110, speed: 5, damage: 60, cooldown: 1500, unlockCost: 2000, desc: "17-pounder gun. High damage, slow reload." }
+};
+
+const ENEMIES = {
+    panzer4: { name: "Panzer IV", hp: 80, speed: 4, damage: 20, cooldown: 1200, color: 0x555555, score: 100 },
+    stug: { name: "StuG III", hp: 100, speed: 3, damage: 35, cooldown: 1500, color: 0x4a4a4a, score: 150 },
+    halftrack: { name: "Halftrack", hp: 40, speed: 7, damage: 10, cooldown: 400, color: 0x6b705c, score: 50 },
+    pak40: { name: "Pak 40 AT", hp: 30, speed: 0, damage: 40, cooldown: 2000, color: 0x333333, score: 80, static: true },
+    tiger: { name: "Tiger I (BOSS)", hp: 400, speed: 3, damage: 50, cooldown: 2000, color: 0x2f3542, score: 1000, boss: true }
+};
+
+const MISSIONS = [
+    { id: 1, name: "Desert Dawn", theater: "desert", enemies: ['halftrack', 'panzer4', 'panzer4'], req: 0 },
+    { id: 2, name: "Hedgerow Hell", theater: "normandy", enemies: ['panzer4', 'stug', 'pak40', 'panzer4'], req: 300 },
+    { id: 3, name: "Winter Storm", theater: "snow", enemies: ['stug', 'stug', 'panzer4', 'halftrack', 'halftrack'], req: 800 },
+    { id: 4, name: "Bridge at Remagen", theater: "urban", enemies: ['panzer4', 'stug', 'stug', 'pak40', 'pak40'], req: 1500 },
+    { id: 5, name: "Final Push", theater: "urban", enemies: ['tiger', 'stug', 'panzer4', 'panzer4', 'halftrack'], req: 2500 }
+];
+
+// ==========================================
+// 3. SAVE SYSTEM
+// ==========================================
+const SAVE = {
+    data: { requisition: 0, unlocked: ['sherman'], missionProgress: 0, settings: { volume: 70, quality: 'med', colorblind: false, motion: false } },
+    load() {
+        try {
+            const saved = localStorage.getItem('ironfront_save_v2');
+            if (saved) this.data = { ...this.data, ...JSON.parse(saved) };
+        } catch (e) { console.warn("Save load failed", e); }
+        this.applySettings();
+    },
+    save() {
+        try { localStorage.setItem('ironfront_save_v2', JSON.stringify(this.data)); } catch (e) { console.warn("Save failed", e); }
+    },
+    reset() {
+        this.data = { requisition: 0, unlocked: ['sherman'], missionProgress: 0, settings: { volume: 70, quality: 'med', colorblind: false, motion: false } };
+        this.save();
+        location.reload();
+    },
+    applySettings() {
+        document.getElementById('vol-master').value = this.data.settings.volume;
+        document.getElementById('quality-select').value = this.data.settings.quality;
+        document.getElementById('cb-colorblind').checked = this.data.settings.colorblind;
+        document.getElementById('cb-motion').checked = this.data.settings.motion;
+        CONFIG.quality = this.data.settings.quality;
+        document.getElementById('quality-display').innerText = CONFIG.quality.toUpperCase();
+        
+        if (this.data.settings.colorblind) document.body.classList.add('colorblind-deuteranopia');
+        else document.body.classList.remove('colorblind-deuteranopia');
+        
+        if (this.data.settings.motion) document.body.classList.add('reduced-motion');
+        else document.body.classList.remove('reduced-motion');
+    }
+};
+
+// ==========================================
+// 4. AUDIO SYSTEM (Tone.js)
+// ==========================================
+const AUDIO = {
+    initialized: false,
+    masterVol: null,
+    synthGun: null,
+    synthExplode: null,
+    engineOsc: null,
+    
+    async init() {
+        if (this.initialized) return;
+        await Tone.start();
+        this.masterVol = new Tone.Volume(SAVE.data.settings.volume - 30).toDestination();
+        
+        this.synthGun = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.001, decay: 0.15, sustain: 0 }
+        }).connect(this.masterVol);
+
+        this.synthExplode = new Tone.MembraneSynth({
+            pitchDecay: 0.05,
+            octaves: 4,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4 }
+        }).connect(this.masterVol);
+        
+        this.engineOsc = new Tone.Oscillator(50, "sawtooth").connect(this.masterVol);
+        this.engineOsc.volume.value = -25;
+        this.initialized = true;
+    },
+
+    playGun() { if (this.initialized) this.synthGun.triggerAttackRelease("16n"); },
+    playExplode() { if (this.initialized) this.synthExplode.triggerAttackRelease("C1", "8n"); },
+    startEngine() { if (this.initialized && this.engineOsc.state !== 'started') this.engineOsc.start(); },
+    stopEngine() { if (this.initialized) this.engineOsc.stop(); },
+    updateEngine(speedRatio) {
+        if (this.initialized && this.engineOsc.state === 'started') {
+            this.engineOsc.frequency.rampTo(50 + (speedRatio * 50), 0.1);
+        }
+    }
+};
+
+// ==========================================
+// 5. ENGINE & PROCEDURAL ASSETS (Three.js)
+// ==========================================
+const ENGINE = {
+    scene: null, camera: null, renderer: null, clock: new THREE.Clock(),
+    player: null, enemies: [], projectiles: [], particles: [],
+    mission: null, isPlaying: false,
+    
+    init() {
+        const canvas = document.getElementById('game-canvas');
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.Fog(0xd4a373, 10, 60);
+        
+        this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        this.camera.position.set(0, 16, 14);
+        this.camera.lookAt(0, 0, 0);
+
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: CONFIG.quality === 'high', powerPreference: "high-performance" });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.quality === 'high' ? 2 : 1));
+        this.renderer.shadowMap.enabled = CONFIG.quality !== 'low';
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+        this.scene.add(ambient);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 30, 10);
+        dirLight.castShadow = CONFIG.quality !== 'low';
+        if (dirLight.castShadow) {
+            dirLight.shadow.mapSize.width = CONFIG.quality === 'high' ? 2048 : 1024;
+            dirLight.shadow.mapSize.height = CONFIG.quality === 'high' ? 2048 : 1024;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 100;
+            dirLight.shadow.camera.left = -50;
+            dirLight.shadow.camera.right = 50;
+            dirLight.shadow.camera.top = 50;
+            dirLight.shadow.camera.bottom = -50;
+        }
+        this.scene.add(dirLight);
+
+        window.addEventListener('resize', () => this.onResize());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.isPlaying) this.pause();
+        });
+    },
+
+    onResize() {
+        this.camera.aspect = window.innerWidth / window.innerHeight;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+    },
+
+    createProceduralTexture(baseColor, noiseIntensity = 20) {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = `#${new THREE.Color(baseColor).getHexString()}`;
+        ctx.fillRect(0, 0, size, size);
+        const imgData = ctx.getImageData(0, 0, size, size);
+        for (let i = 0; i < imgData.data.length; i += 4) {
+            const noise = (Math.random() - 0.5) * noiseIntensity;
+            imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + noise));
+            imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + noise));
+            imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + noise));
+        }
+        ctx.putImageData(imgData, 0, 0);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    },
+
+    loadMission(missionData) {
+        this.mission = missionData;
+        this.scene.fog.color.setHex(CONFIG.colors.fog[missionData.theater]);
+        this.renderer.setClearColor(CONFIG.colors.fog[missionData.theater]);
+
+        // Clear old entities
+        this.enemies.forEach(e => this.scene.remove(e.mesh));
+        this.projectiles.forEach(p => this.scene.remove(p.mesh));
+        this.particles.forEach(p => this.scene.remove(p.mesh));
+        this.enemies = []; this.projectiles = []; this.particles = [];
+        if (this.player) this.scene.remove(this.player.mesh);
+
+        // Terrain
+        const groundGeo = new THREE.PlaneGeometry(CONFIG.worldSize, CONFIG.worldSize, 40, 40);
+        const pos = groundGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), y = pos.getY(i);
+            pos.setZ(i, Math.sin(x * 0.08) * Math.cos(y * 0.08) * 2.0);
+        }
+        groundGeo.computeVertexNormals();
+        const groundMat = new THREE.MeshStandardMaterial({ 
+            map: this.createProceduralTexture(missionData.theater === 'desert' ? 0xd4a373 : missionData.theater === 'snow' ? 0xe0e1dd : 0x4a5d23, 30),
+            roughness: 0.9 
+        });
+        groundMat.map.repeat.set(8, 8);
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // Obstacles
+        for (let i = 0; i < 18; i++) {
+            const h = 2 + Math.random() * 5;
+            const geo = new THREE.BoxGeometry(2 + Math.random()*3, h, 2 + Math.random()*3);
+            const mat = new THREE.MeshStandardMaterial({ color: missionData.theater === 'urban' ? 0x555555 : 0x6b705c, roughness: 0.8 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set((Math.random() - 0.5) * 80, h / 2, (Math.random() - 0.5) * 80);
+            // Keep center clear for player spawn
+            if (mesh.position.length() < 10) continue;
+            mesh.castShadow = true; mesh.receiveShadow = true;
+            this.scene.add(mesh);
+        }
+
+        // Spawn Player
+        this.player = new Entity(SAVE.data.unlocked[SAVE.data.unlocked.length - 1], true); // Use last unlocked
+        this.scene.add(this.player.mesh);
+
+        // Spawn Enemies
+        missionData.enemies.forEach((type, idx) => {
+            const angle = (idx / missionData.enemies.length) * Math.PI * 2;
+            const dist = 35 + Math.random() * 25;
+            const enemy = new Entity(type, false);
+            enemy.mesh.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+            enemy.mesh.rotation.y = angle + Math.PI;
+            this.enemies.push(enemy);
+            this.scene.add(enemy.mesh);
+        });
+
+        document.getElementById('mission-name').innerText = missionData.name;
+        this.updateHUD();
+    },
+
+    spawnProjectile(pos, dir, damage, isPlayer) {
+        const geo = new THREE.SphereGeometry(0.2, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.projectile });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos);
+        
+        // GSAP spawn animation
+        mesh.scale.set(0,0,0);
+        gsap.to(mesh.scale, { x: 1, y: 1, z: 1, duration: 0.1, ease: "back.out(1.7)" });
+        
+        this.scene.add(mesh);
+        this.projectiles.push({ mesh, dir, damage, isPlayer, life: 2.5 });
+        AUDIO.playGun();
+    },
+
+    spawnExplosion(pos, scale = 1) {
+        const count = Math.floor(8 * scale);
+        for (let i = 0; i < count; i++) {
+            const geo = new THREE.BoxGeometry(0.4 * scale, 0.4 * scale, 0.4 * scale);
+            const mat = new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xff4400 : 0x333333, transparent: true, opacity: 1 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(pos);
+            mesh.position.x += (Math.random() - 0.5) * scale;
+            mesh.position.z += (Math.random() - 0.5) * scale;
+            this.scene.add(mesh);
+            
+            const particle = {
+                mesh,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 6, (Math.random() - 0.5) * 6),
+                life: 1.0 + Math.random() * 0.5
+            };
+            this.particles.push(particle);
+            
+            // GSAP fade out
+            gsap.to(mat, { opacity: 0, duration: particle.life, ease: "power2.in" });
+        }
+        AUDIO.playExplode();
+    },
+
+    triggerScreenShake() {
+        if (SAVE.data.settings.motion) return;
+        const originalPos = this.camera.position.clone();
+        gsap.to(this.camera.position, {
+            x: originalPos.x + (Math.random() - 0.5) * 1.5,
+            y: originalPos.y + (Math.random() - 0.5) * 1.5,
+            z: originalPos.z + (Math.random() - 0.5) * 1.5,
+            duration: 0.1,
+            yoyo: true,
+            repeat: 3,
+            onComplete: () => {
+                // Reset handled by camera follow logic naturally, but force it if paused
+            }
+        });
+    },
+
+    update(dt) {
+        if (!this.isPlaying) return;
+
+        if (this.player && this.player.hp > 0) {
+            this.player.update(dt, this.projectiles, this.enemies);
+            const targetPos = this.player.mesh.position.clone().add(new THREE.Vector3(CONFIG.cameraOffset.x, CONFIG.cameraOffset.y, CONFIG.cameraOffset.z));
+            this.camera.position.lerp(targetPos, 0.08);
+            this.camera.lookAt(this.player.mesh.position);
+            AUDIO.updateEngine(Math.abs(this.player.velocity) / UNITS[this.player.type].speed);
+        } else if (this.player && this.player.hp <= 0) {
+            this.endMission(false);
+        }
+
+        let activeEnemies = 0;
+        this.enemies.forEach(enemy => {
+            if (enemy.hp > 0) {
+                activeEnemies++;
+                enemy.updateAI(dt, this.player, this.projectiles);
+            }
+        });
+        document.getElementById('enemy-count').innerText = activeEnemies;
+
+        if (activeEnemies === 0 && this.isPlaying) {
+            this.endMission(true);
+        }
+
+        // Projectiles
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.mesh.position.addScaledVector(p.dir, 35 * dt);
+            p.life -= dt;
+            
+            let hit = false;
+            if (p.isPlayer) {
+                this.enemies.forEach(e => {
+                    if (e.hp > 0 && p.mesh.position.distanceTo(e.mesh.position) < 1.8) {
+                        let dmg = p.damage;
+                        if (e.deflect && Math.random() < e.deflect) dmg *= 0.5;
+                        e.hp -= dmg;
+                        hit = true;
+                        this.spawnExplosion(p.mesh.position, 0.6);
+                        if (e.hp <= 0) {
+                            this.spawnExplosion(e.mesh.position, 2.5);
+                            SAVE.data.requisition += ENEMIES[e.type].score;
+                            SAVE.save();
+                            this.updateHUD();
+                        }
+                    }
+                });
+            } else {
+                if (this.player && this.player.hp > 0 && p.mesh.position.distanceTo(this.player.mesh.position) < 1.8) {
+                    let dmg = p.damage;
+                    if (this.player.deflect && Math.random() < this.player.deflect) dmg *= 0.5;
+                    this.player.hp -= dmg;
+                    hit = true;
+                    this.spawnExplosion(p.mesh.position, 0.6);
+                    this.triggerScreenShake();
+                    this.updateHUD();
+                }
+            }
+
+            if (hit || p.life <= 0 || Math.abs(p.mesh.position.x) > 55 || Math.abs(p.mesh.position.z) > 55) {
+                this.scene.remove(p.mesh);
+                this.projectiles.splice(i, 1);
+            }
+        }
+
+        // Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const part = this.particles[i];
+            part.mesh.position.addScaledVector(part.vel, dt);
+            part.vel.y -= 9.8 * dt;
+            part.life -= dt;
+            if (part.life <= 0 || part.mesh.position.y < 0) {
+                this.scene.remove(part.mesh);
+                this.particles.splice(i, 1);
+            }
+        }
+    },
+
+    updateHUD() {
+        if (!this.player) return;
+        const pct = Math.max(0, (this.player.hp / UNITS[this.player.type].hp) * 100);
+        const bar = document.getElementById('hp-bar');
+        
+        // GSAP smooth bar animation
+        gsap.to(bar, { 
+            width: pct + '%', 
+            duration: 0.3, 
+            ease: "power2.out",
+            onUpdate: function() {
+                bar.className = 'hud-fill ' + (pct < 30 ? 'danger' : '');
+            }
+        });
+        
+        document.getElementById('score-display').innerText = SAVE.data.requisition.toString().padStart(5, '0');
+    },
+
+    endMission(success) {
+        this.isPlaying = false;
+        AUDIO.stopEngine();
+        const resultDiv = document.getElementById('mission-result');
+        const title = document.getElementById('result-title');
+        const score = document.getElementById('result-score');
+        const nextBtn = document.getElementById('btn-next-mission');
+        
+        resultDiv.classList.remove('hidden');
+        gsap.fromTo(resultDiv, { opacity: 0 }, { opacity: 1, duration: 0.5 });
+        
+        if (success) {
+            title.innerText = "MISSION ACCOMPLISHED";
+            title.className = "text-4xl md:text-5xl font-bold mb-4 tracking-widest text-green-500";
+            const reward = 200 + (this.mission.id * 100);
+            SAVE.data.requisition += reward;
+            if (this.mission.id === SAVE.data.missionProgress + 1) {
+                SAVE.data.missionProgress = this.mission.id;
+            }
+            SAVE.save();
+            score.innerText = `Reward: ${reward} Requisition Points`;
+            nextBtn.classList.remove('hidden');
+        } else {
+            title.innerText = "MISSION FAILED";
+            title.className = "text-4xl md:text-5xl font-bold mb-4 tracking-widest text-red-500";
+            score.innerText = "Vehicle Destroyed. Requisition not lost.";
+            nextBtn.classList.add('hidden');
+        }
+        UI.show('mission-result');
+    },
+
+    pause() {
+        this.isPlaying = false;
+        AUDIO.stopEngine();
+        if (!document.getElementById('hud').classList.contains('hidden')) {
+            UI.show('pause-menu');
+        }
+    },
+
+    resume() {
+        this.isPlaying = true;
+        AUDIO.startEngine();
+        UI.hide('pause-menu');
+    }
+};
+
+// ==========================================
+// 6. ENTITIES & AI
+// ==========================================
+class Entity {
+    constructor(type, isPlayer) {
+        this.type = type;
+        this.isPlayer = isPlayer;
+        this.stats = isPlayer ? UNITS[type] : ENEMIES[type];
+        this.hp = this.stats.hp;
+        this.deflect = this.stats.deflect || 0;
+        this.lastFire = 0;
+        this.velocity = 0;
+        this.mesh = this.buildMesh();
+    }
+
+    buildMesh() {
+        const group = new THREE.Group();
+        const color = this.isPlayer ? (this.type === 't34' ? CONFIG.colors.playerAlt : CONFIG.colors.player) : (this.stats.boss ? CONFIG.colors.boss : this.stats.color);
+        const mat = new THREE.MeshStandardMaterial({ map: ENGINE.createProceduralTexture(color, 40), roughness: 0.7, metalness: 0.3 });
+        
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 3.2), mat);
+        hull.position.y = 0.65;
+        hull.castShadow = true;
+        group.add(hull);
+        
+        const trackGeo = new THREE.BoxGeometry(0.5, 0.7, 3.4);
+        const trackMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+        const leftTrack = new THREE.Mesh(trackGeo, trackMat);
+        leftTrack.position.set(-1.2, 0.35, 0);
+        const rightTrack = new THREE.Mesh(trackGeo, trackMat);
+        rightTrack.position.set(1.2, 0.35, 0);
+        group.add(leftTrack, rightTrack);
+
+        const turretGeo = this.stats.boss ? new THREE.CylinderGeometry(1.1, 1.3, 0.8, 8) : new THREE.BoxGeometry(1.6, 0.7, 2.0);
+        this.turret = new THREE.Mesh(turretGeo, mat);
+        this.turret.position.y = 1.45;
+        this.turret.castShadow = true;
+        group.add(this.turret);
+
+        const barrelLen = this.stats.boss ? 2.8 : 2.0;
+        this.barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, barrelLen, 8), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.4 }));
+        this.barrel.rotation.x = Math.PI / 2;
+        this.barrel.position.set(0, 0, barrelLen / 2 + 0.2);
+        this.turret.add(this.barrel);
+
+        return group;
+    }
+
+    update(dt, projectiles, enemies) {
+        let move = 0, rot = 0;
+        if (Input.keys[CONFIG.keys.up]) move = 1;
+        if (Input.keys[CONFIG.keys.down]) move = -0.6;
+        if (Input.keys[CONFIG.keys.left]) rot = 1;
+        if (Input.keys[CONFIG.keys.right]) rot = -1;
+
+        if (Input.joystick.active) {
+            move = -Input.joystick.y;
+            rot = -Input.joystick.x;
+        }
+
+        if (Input.gamepad.active) {
+            move = -Input.gamepad.axes[1];
+            rot = -Input.gamepad.axes[0];
+        }
+
+        // Deadzone for gamepad
+        if (Math.abs(move) < 0.1) move = 0;
+        if (Math.abs(rot) < 0.1) rot = 0;
+
+        this.velocity = move * this.stats.speed;
+        this.mesh.rotation.y += rot * 2.5 * dt;
+        this.mesh.position.x += Math.sin(this.mesh.rotation.y) * this.velocity * dt;
+        this.mesh.position.z += Math.cos(this.mesh.rotation.y) * this.velocity * dt;
+
+        this.mesh.position.x = THREE.MathUtils.clamp(this.mesh.position.x, -48, 48);
+        this.mesh.position.z = THREE.MathUtils.clamp(this.mesh.position.z, -48, 48);
+
+        if (!Input.joystick.active && !Input.gamepad.active) {
+            const vec = new THREE.Vector3((Input.mouse.x / window.innerWidth) * 2 - 1, -(Input.mouse.y / window.innerHeight) * 2 + 1, 0.5);
+            vec.unproject(ENGINE.camera);
+            const dir = vec.sub(ENGINE.camera.position).normalize();
+            const distance = -ENGINE.camera.position.y / dir.y;
+            const pos = ENGINE.camera.position.clone().add(dir.multiplyScalar(distance));
+            this.turret.lookAt(pos.x, this.turret.position.y, pos.z);
+        } else {
+            this.turret.rotation.y = 0; 
+        }
+
+        if (Input.keys[CONFIG.keys.fire] || Input.touchFire || (Input.gamepad.active && Input.gamepad.buttons[0].pressed)) {
+            const now = Date.now();
+            if (now - this.lastFire > this.stats.cooldown) {
+                this.lastFire = now;
+                const spawnPos = this.mesh.position.clone();
+                spawnPos.y = 1.45;
+                const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.turret.getWorldQuaternion(new THREE.Quaternion()));
+                spawnPos.add(forward.multiplyScalar(1.8));
+                ENGINE.spawnProjectile(spawnPos, forward, this.stats.damage, this.isPlayer);
+            }
+        }
+    }
+
+    updateAI(dt, player, projectiles) {
+        if (!player || player.hp <= 0) return;
+        const dist = this.mesh.position.distanceTo(player.mesh.position);
+        const dirToPlayer = new THREE.Vector3().subVectors(player.mesh.position, this.mesh.position).normalize();
+        
+        const targetRot = Math.atan2(dirToPlayer.x, dirToPlayer.z);
+        let rotDiff = targetRot - this.mesh.rotation.y;
+        while (rotDiff > Math.PI) rotDiff -= Math.PI * 2;
+        while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
+        
+        this.mesh.rotation.y += Math.sign(rotDiff) * Math.min(Math.abs(rotDiff), 2.0 * dt);
+
+        if (this.stats.static) {
+            this.velocity = 0;
+        } else {
+            if (dist > 18) {
+                this.velocity = this.stats.speed * 0.6;
+                this.mesh.position.x += Math.sin(this.mesh.rotation.y) * this.velocity * dt;
+                this.mesh.position.z += Math.cos(this.mesh.rotation.y) * this.velocity * dt;
+            } else if (dist < 10) {
+                this.velocity = -this.stats.speed * 0.4;
+                this.mesh.position.x += Math.sin(this.mesh.rotation.y) * this.velocity * dt;
+                this.mesh.position.z += Math.cos(this.mesh.rotation.y) * this.velocity * dt;
+            } else {
+                this.velocity = 0;
+            }
+        }
+
+        if (Math.abs(rotDiff) < 0.25 && dist < 40) {
+            const now = Date.now();
+            if (now - this.lastFire > this.stats.cooldown) {
+                this.lastFire = now;
+                const spawnPos = this.mesh.position.clone();
+                spawnPos.y = 1.45;
+                const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.turret.getWorldQuaternion(new THREE.Quaternion()));
+                forward.x += (Math.random() - 0.5) * 0.15;
+                forward.z += (Math.random() - 0.5) * 0.15;
+                forward.normalize();
+                spawnPos.add(forward.multiplyScalar(1.8));
+                ENGINE.spawnProjectile(spawnPos, forward, this.stats.damage, false);
+            }
+        }
+        this.turret.lookAt(player.mesh.position.x, this.turret.position.y, player.mesh.position.z);
+    }
+}
+
+// ==========================================
+// 7. INPUT HANDLING
+// ==========================================
+const Input = {
+    keys: {},
+    mouse: { x: 0, y: 0 },
+    joystick: { active: false, x: 0, y: 0, originX: 0, originY: 0 },
+    touchFire: false,
+    gamepad: { active: false, axes: [0,0,0,0], buttons: [] },
+
+    init() {
+        window.addEventListener('keydown', e => this.keys[e.code] = true);
+        window.addEventListener('keyup', e => this.keys[e.code] = false);
+        window.addEventListener('mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
+        
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        
+        joyZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            this.joystick.active = true;
+            this.joystick.originX = touch.clientX;
+            this.joystick.originY = touch.clientY;
+        }, {passive: false});
+
+        joyZone.addEventListener('touchmove', e => {
+            e.preventDefault();
+            if (!this.joystick.active) return;
+            const touch = e.changedTouches[0];
+            let dx = touch.clientX - this.joystick.originX;
+            let dy = touch.clientY - this.joystick.originY;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const maxDist = 35;
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+            joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            this.joystick.x = dx / maxDist;
+            this.joystick.y = dy / maxDist;
+        }, {passive: false});
+
+        const endJoystick = e => {
+            e.preventDefault();
+            this.joystick.active = false;
+            this.joystick.x = 0; this.joystick.y = 0;
+            joyKnob.style.transform = `translate(-50%, -50%)`;
+        };
+        joyZone.addEventListener('touchend', endJoystick);
+        joyZone.addEventListener('touchcancel', endJoystick);
+
+        document.getElementById('btn-fire-touch').addEventListener('touchstart', e => { e.preventDefault(); this.touchFire = true; });
+        document.getElementById('btn-fire-touch').addEventListener('touchend', e => { e.preventDefault(); this.touchFire = false; });
+
+        window.addEventListener("gamepadconnected", () => { this.gamepad.active = true; });
+        window.addEventListener("gamepaddisconnected", () => { this.gamepad.active = false; });
+    },
+
+    updateGamepad() {
+        if (!this.gamepad.active) return;
+        const pads = navigator.getGamepads();
+        if (pads[0]) {
+            this.gamepad.axes = pads[0].axes;
+            this.gamepad.buttons = pads[0].buttons;
+        }
+    }
+};
+
+// ==========================================
+// 8. UI MANAGEMENT (GSAP Enhanced)
+// ==========================================
+const UI = {
+    screens: ['main-menu', 'mission-select', 'armory', 'settings', 'credits', 'pause-menu', 'mission-result'],
+    
+    show(id) {
+        this.screens.forEach(s => {
+            const el = document.getElementById(s);
+            if (!el.classList.contains('hidden')) {
+                gsap.to(el, { opacity: 0, duration: 0.2, onComplete: () => el.classList.add('hidden') });
+            }
+        });
+        
+        const target = document.getElementById(id);
+        if (id !== 'none') {
+            target.classList.remove('hidden');
+            gsap.fromTo(target, { opacity: 0 }, { opacity: 1, duration: 0.4, delay: 0.1 });
+        }
+        
+        if (id !== 'pause-menu' && id !== 'mission-result' && id !== 'none') {
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('touch-controls').classList.add('hidden');
+        }
+    },
+
+    hide(id) {
+        const el = document.getElementById(id);
+        gsap.to(el, { opacity: 0, duration: 0.2, onComplete: () => el.classList.add('hidden') });
+    },
+
+    buildMissionList() {
+        const list = document.getElementById('mission-list');
+        list.innerHTML = '';
+        MISSIONS.forEach(m => {
+            const unlocked = SAVE.data.missionProgress >= m.id - 1;
+            const div = document.createElement('div');
+            div.className = `p-4 border rounded cursor-pointer transition-all duration-200 ${unlocked ? 'bg-gray-800/80 border-yellow-600 hover:bg-gray-700 hover:scale-[1.02]' : 'bg-gray-900/80 border-gray-700 opacity-50 cursor-not-allowed'}`;
+            div.innerHTML = `
+                <h3 class="font-bold text-lg text-white">${m.id}. ${m.name}</h3>
+                <p class="text-sm text-gray-400 capitalize">${m.theater} Theater</p>
+                <p class="text-xs text-yellow-500/70 mt-1">${unlocked ? 'Ready to deploy' : `Requires completion of Mission ${m.id - 1}`}</p>
+            `;
+            if (unlocked) {
+                div.onclick = () => {
+                    ENGINE.loadMission(m);
+                    UI.show('none');
+                    document.getElementById('hud').classList.remove('hidden');
+                    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+                        document.getElementById('touch-controls').classList.remove('hidden');
+                    }
+                    ENGINE.isPlaying = true;
+                    AUDIO.startEngine();
+                };
+            }
+            list.appendChild(div);
+        });
+    },
+
+    buildArmory() {
+        document.getElementById('req-points').innerText = SAVE.data.requisition;
+        const list = document.getElementById('unit-list');
+        list.innerHTML = '';
+        Object.keys(UNITS).forEach(key => {
+            const u = UNITS[key];
+            const owned = SAVE.data.unlocked.includes(key);
+            const div = document.createElement('div');
+            div.className = `p-4 border rounded transition-all ${owned ? 'bg-gray-800/80 border-green-600' : 'bg-gray-900/80 border-gray-600 hover:border-gray-500'}`;
+            div.innerHTML = `
+                <h3 class="font-bold text-yellow-500">${u.name}</h3>
+                <p class="text-xs text-gray-400 mb-2 italic">${u.desc}</p>
+                <div class="text-xs space-y-1 text-gray-300">
+                    <div class="flex justify-between"><span>HP:</span> <span class="text-white">${u.hp}</span></div>
+                    <div class="flex justify-between"><span>SPD:</span> <span class="text-white">${u.speed}</span></div>
+                    <div class="flex justify-between"><span>DMG:</span> <span class="text-white">${u.damage}</span></div>
+                </div>
+                ${!owned ? `<button class="mt-3 w-full py-2 bg-yellow-700 hover:bg-yellow-600 rounded text-sm font-bold transition-colors" onclick="UI.buyUnit('${key}', ${u.unlockCost})">UNLOCK (${u.unlockCost} RP)</button>` : '<div class="mt-3 text-green-500 text-sm text-center font-bold">✓ OWNED</div>'}
+            `;
+            list.appendChild(div);
+        });
+    },
+
+    buyUnit(key, cost) {
+        if (SAVE.data.requisition >= cost) {
+            SAVE.data.requisition -= cost;
+            SAVE.data.unlocked.push(key);
+            SAVE.save();
+            this.buildArmory();
+        } else {
+            alert("Insufficient requisition points!");
+        }
+    }
+};
+
+// ==========================================
+// 9. MAIN LOOP & INIT
+// ==========================================
+let lastTime = 0;
+function gameLoop(timestamp) {
+    requestAnimationFrame(gameLoop);
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+    lastTime = timestamp;
+    
+    Input.updateGamepad();
+    ENGINE.update(dt);
+    ENGINE.renderer.render(ENGINE.scene, ENGINE.camera);
+    
+    if (Math.random() < 0.05) {
+        document.getElementById('fps-counter').innerText = Math.round(1 / dt);
+    }
+}
+
+window.onload = () => {
+    SAVE.load();
+    ENGINE.init();
+    Input.init();
+    
+    document.getElementById('btn-start').onclick = async () => {
+        await AUDIO.init();
+        UI.buildMissionList();
+        UI.show('mission-select');
+    };
+    document.getElementById('btn-upgrades').onclick = () => { UI.buildArmory(); UI.show('armory'); };
+    document.getElementById('btn-settings').onclick = () => UI.show('settings');
+    document.getElementById('btn-credits').onclick = () => UI.show('credits');
+    
+    document.getElementById('btn-back-menu').onclick = () => UI.show('main-menu');
+    document.getElementById('btn-back-menu-armory').onclick = () => UI.show('main-menu');
+    document.getElementById('btn-back-menu-settings').onclick = () => UI.show('main-menu');
+    document.getElementById('btn-back-menu-credits').onclick = () => UI.show('main-menu');
+    
+    document.getElementById('btn-resume').onclick = () => ENGINE.resume();
+    document.getElementById('btn-quit').onclick = () => { ENGINE.isPlaying = false; UI.show('main-menu'); };
+    document.getElementById('btn-result-menu').onclick = () => { UI.show('main-menu'); };
+    document.getElementById('btn-next-mission').onclick = () => { UI.buildMissionList(); UI.show('mission-select'); };
+    
+    document.getElementById('btn-reset-save').onclick = () => { if(confirm("Reset all progress? This cannot be undone.")) SAVE.reset(); };
+
+    document.getElementById('vol-master').oninput = (e) => {
+        SAVE.data.settings.volume = parseInt(e.target.value);
+        if (AUDIO.masterVol) AUDIO.masterVol.volume.rampTo(SAVE.data.settings.volume - 30, 0.1);
+        SAVE.save();
+    };
+    
+    document.getElementById('quality-select').onchange = (e) => {
+        SAVE.data.settings.quality = e.target.value;
+        CONFIG.quality = e.target.value;
+        document.getElementById('quality-display').innerText = CONFIG.quality.toUpperCase();
+        SAVE.save();
+        location.reload(); 
+    };
+    
+    document.getElementById('cb-colorblind').onchange = (e) => {
+        SAVE.data.settings.colorblind = e.target.checked;
+        document.body.classList.toggle('colorblind-deuteranopia', e.target.checked);
+        SAVE.save();
+    };
+    
+    document.getElementById('cb-motion').onchange = (e) => {
+        SAVE.data.settings.motion = e.target.checked;
+        document.body.classList.toggle('reduced-motion', e.target.checked);
+        SAVE.save();
+    };
+
+    window.addEventListener('keydown', e => {
+        if (e.code === 'Escape' && ENGINE.isPlaying) ENGINE.pause();
+    });
+
+    UI.show('main-menu');
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
