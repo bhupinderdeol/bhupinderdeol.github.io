@@ -1,0 +1,1737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1511">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>IRON FRONT 194X — Three.js Mobile & Cross-Platform Tank Combat</title>
+<style>
+:root {
+  --gold: #e0b85c;
+  --gold-dim: #9c7b32;
+  --ink: #0f1511;
+  --panel: rgba(13, 20, 17, 0.86);
+  --line: #54634e;
+  --cream: #ece7d5;
+  --muted: #a6ae9c;
+  --red: #d95b4e;
+  --green: #7bc47f;
+  --cyan: #67b7d1;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--ink); color: var(--cream);
+  font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  touch-action: none;
+}
+#game { position: fixed; inset: 0; z-index: 1; }
+#renderCanvas { width: 100%; height: 100%; display: block; outline: 0; touch-action: none; }
+
+button, select, input { font: inherit; }
+button {
+  color: var(--cream);
+  background: linear-gradient(#354236, #202a23);
+  border: 1px solid #718066;
+  border-radius: 8px;
+  padding: 10px 15px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+button:hover { filter: brightness(1.1); }
+button:active { transform: scale(0.96); }
+button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+button.primary {
+  background: linear-gradient(#e4c16a, #a67f2c);
+  color: #16160e;
+  border-color: #f5de96;
+}
+button.danger { background: linear-gradient(#7d352d, #56211c); border-color: #c96d5f; }
+
+.screen {
+  position: fixed; inset: 0; z-index: 10;
+  display: none; align-items: center; justify-content: center; flex-direction: column;
+  padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, rgba(16, 25, 19, 0.80), rgba(5, 8, 6, 0.96));
+  overflow-y: auto;
+}
+.screen.active { display: flex; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+  border-radius: 12px;
+  padding: 16px;
+  backdrop-filter: blur(8px);
+}
+.logo {
+  font-size: clamp(34px, 8vw, 66px);
+  font-weight: 950;
+  letter-spacing: 0.09em;
+  color: var(--gold);
+  text-shadow: 0 4px 24px rgba(216, 168, 60, 0.35);
+  text-align: center;
+  line-height: 1.05;
+}
+.tag {
+  color: var(--muted);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+  margin: 8px 0 22px;
+  font-size: 12px;
+}
+.menu { width: min(360px, 92vw); display: grid; gap: 10px; }
+.menu button { padding: 13px; }
+.eyebrow {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  font-weight: 800;
+}
+.copy { max-width: 760px; color: #cad0c0; line-height: 1.6; }
+.cardlist {
+  width: min(820px, 94vw);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.mission { cursor: pointer; text-align: left; min-height: 124px; display: flex; flex-direction: column; justify-content: space-between; }
+.mission h3 { margin: 4px 0; color: var(--gold); }
+.mission p { margin: 3px 0; color: var(--muted); font-size: 12px; }
+.mission.locked { opacity: 0.42; cursor: not-allowed; }
+.row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 9px 0; }
+.small { font-size: 12px; color: var(--muted); }
+.wide { width: min(820px, 94vw); }
+
+/* Non-blocking HUD */
+.hud { position: fixed; z-index: 4; inset: 0; pointer-events: none; display: none; }
+.hud.on { display: block; }
+
+.topbar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  white-space: nowrap;
+  max-width: calc(100vw - 125px);
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.stat-group { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
+.meter { width: 115px; height: 8px; background: #262e25; border: 1px solid #68735e; border-radius: 8px; overflow: hidden; }
+.fill { height: 100%; width: 100%; background: linear-gradient(90deg, #b8382e, #e3a749); transition: width 0.12s ease; }
+.fill.reload { background: linear-gradient(90deg, #4b869e, #7fd4f5); }
+.objective { font-size: 12px; color: #f3e4b8; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.score-box { font-weight: 900; color: var(--gold); font-size: 13px; }
+
+/* Radar Minimap (Top-Left, compact) */
+.radar-wrap {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: 78px; height: 78px;
+  border-radius: 50%;
+  background: rgba(12, 20, 15, 0.84);
+  border: 2px solid #6b7b62;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  overflow: hidden;
+}
+#radarCanvas { width: 100%; height: 100%; display: block; }
+
+/* GARARI / COMMAND WHEEL (Top-Right, Non-blocking) */
+.garari-wrap {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  pointer-events: auto;
+  z-index: 8;
+}
+.garari-btn {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 35%, #3d4d3e, #1a241d);
+  border: 2px solid var(--gold);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), inset 0 0 8px rgba(224, 184, 92, 0.25);
+  color: var(--gold);
+}
+.garari-btn svg {
+  width: 28px; height: 28px;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.garari-wrap.open .garari-btn svg { transform: rotate(90deg); }
+
+/* Radial Spokes around Garari Wheel */
+.garari-spoke {
+  position: absolute;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 900; letter-spacing: 0.03em;
+  background: rgba(15, 23, 18, 0.94);
+  border: 1.5px solid var(--gold);
+  color: var(--cream);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0, 0) scale(0.4);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  top: 4px; left: 4px;
+}
+.garari-spoke span { font-size: 13px; line-height: 1.1; }
+.garari-wrap.open .garari-spoke { opacity: 1; pointer-events: auto; }
+.garari-wrap.open .spoke-help   { transform: translate(-64px, 6px) scale(1); }
+.garari-wrap.open .spoke-cam    { transform: translate(-52px, 52px) scale(1); }
+.garari-wrap.open .spoke-pause  { transform: translate(-6px, 64px) scale(1); }
+
+/* Compact Translucent Instruction Drawer (Anchored top-right, never covers center play area) */
+.garari-drawer {
+  position: absolute;
+  top: 62px;
+  right: 0;
+  width: min(310px, 84vw);
+  background: rgba(12, 19, 15, 0.92);
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.75);
+  backdrop-filter: blur(8px);
+  display: none;
+  pointer-events: auto;
+  color: var(--cream);
+  font-size: 12px;
+}
+.garari-drawer.open { display: block; animation: drawerIn 0.18s ease-out; }
+@keyframes drawerIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.garari-drawer-head {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid rgba(224,184,92,0.28); padding-bottom: 6px; margin-bottom: 8px;
+}
+.garari-drawer-head strong { color: var(--gold); letter-spacing: 0.08em; font-size: 11px; text-transform: uppercase; }
+.garari-close {
+  background: transparent; border: 1px solid #66755e; border-radius: 50%;
+  width: 24px; height: 24px; padding: 0; font-size: 12px; line-height: 1;
+}
+.garari-drawer ul { margin: 0; padding-left: 16px; display: grid; gap: 5px; color: #d3d8c8; }
+.garari-drawer b { color: var(--gold); }
+
+/* Mobile & Touch Controls (Bottom corners, transparent play center) */
+.controls {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
+}
+.stick {
+  width: 124px; height: 124px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: radial-gradient(circle, rgba(255,255,255,0.06), rgba(255,255,255,0.14));
+  position: relative; pointer-events: auto; touch-action: none;
+}
+.knob {
+  position: absolute; width: 46px; height: 46px; border-radius: 50%;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: rgba(224, 184, 92, 0.82); border: 2px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+.firestack { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
+.fire-row { display: flex; align-items: center; gap: 10px; }
+.fire {
+  width: 74px; height: 74px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #b54538, #7d2a21);
+  border: 2px solid #f0977d; font-weight: 900; font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.55);
+}
+.fire.mg {
+  width: 54px; height: 54px;
+  background: radial-gradient(circle at 35% 35%, #4b7d96, #2d5163);
+  border-color: #8cc4de; font-size: 11px;
+}
+.fire.repair {
+  width: 48px; height: 48px;
+  background: radial-gradient(circle at 35% 35%, #477d4f, #284d2e);
+  border-color: #8cd496; font-size: 10px;
+}
+
+.reticle {
+  position: absolute; left: 50%; top: 47%;
+  width: 30px; height: 30px;
+  border: 1.5px solid rgba(245, 234, 194, 0.65);
+  border-radius: 50%; transform: translate(-50%, -50%);
+}
+.reticle:before, .reticle:after { content: ""; position: absolute; background: rgba(245, 234, 194, 0.65); }
+.reticle:before { width: 1.5px; height: 44px; left: 13px; top: -8px; }
+.reticle:after { height: 1.5px; width: 44px; top: 13px; left: -8px; }
+
+.toast {
+  position: absolute; left: 50%; top: 20%; transform: translateX(-50%);
+  color: var(--gold); font-weight: 900; text-shadow: 0 2px 8px #000;
+  font-size: 17px; letter-spacing: 0.08em; text-align: center;
+  pointer-events: none;
+}
+
+#creditsText { max-height: 48vh; overflow-y: auto; }
+#error {
+  position: fixed; z-index: 30; bottom: 8px; left: 8px; right: 8px;
+  color: #ffd9d2; background: #521d1d; padding: 10px; border-radius: 8px;
+  display: none; font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .topbar { gap: 8px; padding: 6px 10px; font-size: 11px; max-width: calc(100vw - 155px); left: 52%; }
+  .meter { width: 72px; }
+  .objective { display: none; }
+  .radar-wrap { width: 64px; height: 64px; }
+  .stick { width: 108px; height: 108px; }
+  .fire { width: 66px; height: 66px; }
+}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="renderCanvas"></canvas></div>
+<div id="error"></div>
+
+<!-- TITLE SCREEN -->
+<section id="title" class="screen active">
+  <div class="eyebrow">Three.js WebGL · Cross-Platform Armoured Combat</div>
+  <div class="logo">IRON FRONT<br>194X</div>
+  <div class="tag">World War II · Campaign · Destructible Battlefield</div>
+  <div class="menu">
+    <button class="primary" id="play">DEPLOY CAMPAIGN</button>
+    <button id="garage">MOTOR POOL & UPGRADES</button>
+    <button id="tutorial">FIELD MANUAL & CONTROLS</button>
+    <button id="options">SETTINGS & DISPLAY</button>
+    <button id="history">HISTORY & TECHNICAL NOTES</button>
+  </div>
+  <p class="small" style="margin-top:14px;">iOS · Android · Windows · macOS · Linux · Touch / Mouse / Keyboard / Gamepad</p>
+</section>
+
+<!-- MISSION SELECT -->
+<section id="missions" class="screen">
+  <div class="eyebrow">Operations desk</div>
+  <h2>Select a Theatre of War</h2>
+  <div id="missionList" class="cardlist"></div>
+  <button id="missionBack">Return to HQ</button>
+</section>
+
+<!-- GARAGE / UPGRADES -->
+<section id="garage" class="screen">
+  <div class="eyebrow">Motor pool & Armoury</div>
+  <h2>Vehicles & Field Upgrades</h2>
+  <div id="tankInfo" class="panel wide"></div>
+  <div class="row">
+    <button id="tankPrev">◀ PREV VEHICLE</button>
+    <button id="tankNext">NEXT VEHICLE ▶</button>
+  </div>
+  <div id="upgradeList" class="cardlist"></div>
+  <button id="garageBack">Return to HQ</button>
+</section>
+
+<!-- SETTINGS -->
+<section id="options" class="screen">
+  <div class="eyebrow">System Configuration</div>
+  <h2>Settings</h2>
+  <div class="panel wide">
+    <div class="row">
+      Graphics Quality
+      <select id="quality">
+        <option value="low">Low (Battery Saver)</option>
+        <option value="med" selected>Medium (Balanced)</option>
+        <option value="high">High (Shadows & Max FX)</option>
+      </select>
+      Target FPS
+      <select id="fps">
+        <option>30</option>
+        <option selected>60</option>
+        <option>120</option>
+      </select>
+    </div>
+    <div class="row">
+      Master Audio <input id="volume" type="range" min="0" max="1" step="0.05" value="0.65">
+    </div>
+    <div class="row">
+      <label><input id="mute" type="checkbox"> Mute Audio</label>
+      <label><input id="motion" type="checkbox"> Reduced Motion</label>
+    </div>
+    <div class="row">
+      <button id="fullscreen">TOGGLE FULLSCREEN</button>
+      <button class="danger" id="reset">RESET CAMPAIGN SAVE</button>
+    </div>
+  </div>
+  <button id="optionsBack">Return to HQ</button>
+</section>
+
+<!-- HISTORY & DEPENDENCIES -->
+<section id="history" class="screen">
+  <div class="eyebrow">Historical & Engine Reference</div>
+  <h2>Credits, History & Dependencies</h2>
+  <div id="creditsText" class="panel wide copy">
+    <p><b>External Dependency:</b> Powered by <b>Three.js r160</b> loaded via jsDelivr CDN (<code>https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js</code>). All 3D geometry, procedural PBR materials, AI behaviours, collision physics, particle effects, and Web Audio synthesizer sounds are self-contained inside this single HTML file.</p>
+    <p><b>M4 Sherman & Firefly:</b> Balanced medium tank with 75 mm gun; the British Firefly retrofit mounted the high-velocity 17-pounder anti-tank gun capable of defeating heavy frontal armour.</p>
+    <p><b>T-34/76 & Cromwell:</b> High-mobility medium and cruiser tanks built to exploit flanks and outmanoeuvre heavier enemy armour.</p>
+    <p><b>Tactical Mechanics:</b> Directional armour calculates impact angle—flanking shots to enemy sides and rear deal <b>1.6× critical damage</b>. Wooden crates, sandbag bunkers, and fuel barrels are destructible and can drop field repair kits or ammunition crates.</p>
+  </div>
+  <button id="historyBack">Return to HQ</button>
+</section>
+
+<!-- FIELD MANUAL -->
+<section id="tutorial" class="screen">
+  <div class="eyebrow">Field Manual</div>
+  <h2>Cross-Platform Controls & Tactics</h2>
+  <div class="panel wide copy">
+    <p><b>Touch (iOS / Android / Tablets):</b> Use the bottom-left virtual joystick to drive. Drag anywhere on the open battlefield to rotate the turret, and tap <b>FIRE</b>, <b>MG</b>, or <b>FIX</b> on the bottom-right.</p>
+    <p><b>Desktop (Windows / macOS / Linux):</b> <b>WASD</b> or <b>Arrow Keys</b> drive; move the <b>Mouse</b> to aim; <b>Left-Click</b> or <b>Space</b> fires the main cannon; <b>Right-Click</b> or <b>F</b> fires the coaxial machine gun; <b>R</b> uses a field repair kit; <b>C</b> toggles camera zoom; <b>P</b> pauses.</p>
+    <p><b>Gamepad (Xbox / PlayStation / Generic):</b> <b>Left Stick</b> drives, <b>Right Stick</b> aims turret, <b>RT / A</b> fires main cannon, <b>LT / B</b> fires MG, <b>Y</b> uses field repair.</p>
+    <p><b>Garari Command Wheel (Top-Right):</b> Tap the spinning gear/wheel icon at any time during combat to open quick instructions, switch camera angle, or pause without blocking your view of the battlefield.</p>
+  </div>
+  <button id="tutorialBack" class="primary">UNDERSTOOD</button>
+</section>
+
+<!-- PAUSE SCREEN -->
+<section id="pause" class="screen">
+  <div class="eyebrow">Combat Halted</div>
+  <h2>Mission Paused</h2>
+  <div class="menu">
+    <button class="primary" id="resume">RESUME OPERATION</button>
+    <button id="restart">RESTART MISSION</button>
+    <button id="quit">RETURN TO HQ</button>
+  </div>
+</section>
+
+<!-- RESULTS SCREEN -->
+<section id="results" class="screen">
+  <div class="eyebrow">After-Action Report</div>
+  <h2 id="resultTitle">Mission Complete</h2>
+  <div id="resultStats" class="panel wide"></div>
+  <div class="menu">
+    <button class="primary" id="continue">NEXT OPERATION</button>
+    <button id="resultMenu">HEADQUARTERS</button>
+  </div>
+</section>
+
+<!-- IN-GAME NON-BLOCKING HUD -->
+<div id="hud" class="hud">
+  <!-- Compact Radar -->
+  <div class="radar-wrap" title="Tactical Radar">
+    <canvas id="radarCanvas" width="120" height="120"></canvas>
+  </div>
+
+  <!-- Top Telemetry Bar -->
+  <div class="topbar panel">
+    <div class="stat-group">
+      <span>HULL ARMOUR</span>
+      <div class="meter"><div id="hp" class="fill"></div></div>
+    </div>
+    <div class="stat-group">
+      <span>CANNON</span>
+      <div class="meter"><div id="reloadBar" class="fill reload"></div></div>
+    </div>
+    <div id="objective" class="objective">OBJECTIVE</div>
+    <div id="score" class="score-box">000</div>
+  </div>
+
+  <!-- GARARI / COMMAND WHEEL (Non-blocking clickable gear wheel with radial spokes & compact drawer) -->
+  <div id="garariWrap" class="garari-wrap">
+    <button id="garariBtn" class="garari-btn" aria-label="Command Wheel & Instructions" title="Command Wheel & Instructions">
+      <!-- Garari (Spoked Gear Wheel) SVG -->
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="16" r="6.5"/>
+        <circle cx="16" cy="16" r="2.2" fill="currentColor"/>
+        <line x1="16" y1="2.5" x2="16" y2="6.5"/>
+        <line x1="16" y1="25.5" x2="16" y2="29.5"/>
+        <line x1="2.5" y1="16" x2="6.5" y2="16"/>
+        <line x1="25.5" y1="16" x2="29.5" y2="16"/>
+        <line x1="6.4" y1="6.4" x2="9.3" y2="9.3"/>
+        <line x1="22.7" y1="22.7" x2="25.6" y2="25.6"/>
+        <line x1="25.6" y1="6.4" x2="22.7" y2="9.3"/>
+        <line x1="9.3" y1="22.7" x2="6.4" y2="25.6"/>
+      </svg>
+    </button>
+    <button id="spokeHelp" class="garari-spoke spoke-help" title="Quick Controls & Tactics"><span>?</span>HELP</button>
+    <button id="spokeCam" class="garari-spoke spoke-cam" title="Toggle Camera View"><span>🎥</span>CAM</button>
+    <button id="spokePause" class="garari-spoke spoke-pause" title="Pause Mission"><span>Ⅱ</span>PAUSE</button>
+
+    <!-- Non-blocking corner instruction card -->
+    <div id="garariDrawer" class="garari-drawer">
+      <div class="garari-drawer-head">
+        <strong>Field Controls & Intel</strong>
+        <button id="garariClose" class="garari-close" aria-label="Close">✕</button>
+      </div>
+      <ul>
+        <li><b>Move:</b> Left Touch Stick / WASD / Arrows / Left Gamepad Stick</li>
+        <li><b>Aim Turret:</b> Drag Screen / Mouse Cursor / Right Stick</li>
+        <li><b>Weapons:</b> <b>FIRE</b> (Space / Click / RT) · <b>MG</b> (F / Right-Click / LT)</li>
+        <li><b>Flanking Bonus:</b> Hit enemy side or rear armour for <b>1.6× damage</b>.</li>
+        <li><b>Destructible Cover:</b> Blast crates & barrels for repair kits and bonus credits.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="reticle"></div>
+  <div id="toast" class="toast"></div>
+
+  <!-- Touch / Mobile Controls -->
+  <div class="controls">
+    <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+    <div class="firestack">
+      <div class="fire-row">
+        <button id="repairBtn" class="fire repair" title="Use Field Repair Kit (R)">FIX<br><span id="repairCount">1</span></button>
+        <button id="mg" class="fire mg">MG</button>
+      </div>
+      <button id="fire" class="fire">FIRE</button>
+    </div>
+  </div>
+</div>
+
+<!-- External Dependency: Three.js r160 -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+/* ==================== CONFIG & GAME DATA ==================== */
+const CONFIG = {
+  quality: "med",
+  fps: 60,
+  volume: 0.65,
+  muted: false,
+  reducedMotion: false,
+  world: 160,
+  camMode: 0 // 0 = Tactical Follow, 1 = Close Action, 2 = High Overview
+};
+
+const VEHICLES = [
+  { id: "sherman", name: "M4 Sherman", role: "Balanced medium tank", hp: 140, speed: 13.5, damage: 36, reload: 1.4, armor: 1.0, color: "#65764c", cost: 0 },
+  { id: "t34", name: "T-34/76", role: "Fast sloped-armour medium tank", hp: 130, speed: 15.8, damage: 34, reload: 1.3, armor: 1.1, color: "#4e6940", cost: 0 },
+  { id: "cromwell", name: "Cromwell Mk IV", role: "High-speed cruiser flanker", hp: 118, speed: 18.5, damage: 31, reload: 1.15, armor: 0.94, color: "#7a8050", cost: 280 },
+  { id: "firefly", name: "Sherman Firefly", role: "17-pounder heavy tank destroyer", hp: 128, speed: 12.5, damage: 56, reload: 1.85, armor: 1.04, color: "#556643", cost: 540 }
+];
+
+const ENEMIES = {
+  pziv:    { name: "Panzer IV", hp: 95,  speed: 8.2,  damage: 18, armor: 0.9,  color: "#77705b", score: 100, range: 36 },
+  panther: { name: "Panther",   hp: 155, speed: 9.2,  damage: 27, armor: 1.3,  color: "#55564a", score: 185, range: 44 },
+  tiger:   { name: "Tiger I",   hp: 270, speed: 6.4,  damage: 40, armor: 1.8,  color: "#43423b", score: 420, range: 50 },
+  half:    { name: "Half-track",hp: 55,  speed: 11.2, damage: 10, armor: 0.55, color: "#7b7e5a", score: 50,  range: 26 },
+  atgun:   { name: "88mm Flak/AT", hp: 68, speed: 0,  damage: 32, armor: 0.7,  color: "#545952", score: 85,  range: 54 }
+};
+
+const MISSIONS = [
+  { name: "Desert Patrol", year: "North Africa · 1942", desc: "Sweep the oasis approaches and destroy enemy reconnaissance units.", objective: "Destroy all hostile vehicles", terrain: "desert", waves: [["pziv", 4], ["half", 3], ["atgun", 1]], goal: "all" },
+  { name: "Steppe Thunder", year: "Eastern Front · 1943", desc: "Break through an armoured screening force across open steppe.", objective: "Destroy at least 7 enemy units", terrain: "steppe", waves: [["pziv", 5], ["panther", 2], ["half", 3]], goal: 7 },
+  { name: "Bocage Breakthrough", year: "Normandy · 1944", desc: "Smash through destructible hedgerows and reach the crossroads.", objective: "Reach the green extraction zone", terrain: "normandy", waves: [["pziv", 3], ["panther", 2], ["atgun", 3], ["half", 2]], goal: "marker" },
+  { name: "Kasserine Counterattack", year: "Tunisia · 1943", desc: "Hold the canyon pass against a combined Panzer assault.", objective: "Destroy all hostile vehicles", terrain: "desert", waves: [["pziv", 4], ["panther", 3], ["atgun", 2]], goal: "all" },
+  { name: "Steel Colossus", year: "Western Front · 1944–45", desc: "A heavy Tiger I battlegroup blocks the Rhine crossing.", objective: "Eliminate the Tiger I battlegroup", terrain: "steppe", waves: [["tiger", 1], ["panther", 2], ["pziv", 3], ["atgun", 2]], goal: "all" }
+];
+
+/* ==================== PERSISTENT SAVE SYSTEM ==================== */
+const SAVE = {
+  key: "ironfront194x_threejs_v3",
+  data: {
+    credits: 0,
+    unlocked: [0],
+    vehicle: 0,
+    owned: ["sherman", "t34"],
+    upgrades: { engine: 0, armor: 0, gun: 0, crew: 0 },
+    scores: {},
+    kills: 0
+  },
+  load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(this.key) || "null");
+      if (raw) {
+        this.data = { ...this.data, ...raw, upgrades: { ...this.data.upgrades, ...(raw.upgrades || {}) } };
+      }
+    } catch (e) {}
+  },
+  write() {
+    try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {}
+  },
+  reset() {
+    localStorage.removeItem(this.key);
+    this.data = { credits: 0, unlocked: [0], vehicle: 0, owned: ["sherman", "t34"], upgrades: { engine: 0, armor: 0, gun: 0, crew: 0 }, scores: {}, kills: 0 };
+    this.write();
+  }
+};
+
+/* ==================== WEB AUDIO SYNTHESIZER ==================== */
+const AUDIO = {
+  ctx: null,
+  master: null,
+  init() {
+    if (this.ctx) return;
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain();
+      this.master.connect(this.ctx.destination);
+      this.sync();
+    } catch (e) {}
+  },
+  unlock() {
+    this.init();
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  },
+  sync() {
+    if (this.master) this.master.gain.value = CONFIG.muted ? 0 : CONFIG.volume;
+  },
+  tone(freq, dur = 0.12, type = "square", vol = 0.07) {
+    if (!this.ctx || CONFIG.muted) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, now);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * 0.45), now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(now);
+    o.stop(now + dur);
+  },
+  shot() {
+    this.tone(85, 0.32, "sawtooth", 0.2);
+    this.tone(46, 0.44, "triangle", 0.14);
+  },
+  hit() { this.tone(145, 0.11, "square", 0.09); },
+  boom() {
+    this.tone(54, 0.58, "sawtooth", 0.24);
+    this.tone(36, 0.65, "triangle", 0.18);
+  },
+  pickup() {
+    this.tone(440, 0.1, "sine", 0.08);
+    setTimeout(() => this.tone(660, 0.14, "sine", 0.08), 80);
+  },
+  click() { this.tone(420, 0.06, "sine", 0.05); }
+};
+
+/* ==================== THREE.JS ENGINE STATE ==================== */
+let renderer, scene, camera, sunLight, groundMesh;
+let player = null;
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let destructibles = [];
+let pickups = [];
+let sceneryGroup = null;
+let markerMesh = null;
+
+let missionIndex = 0;
+let gameState = "menu";
+let score = 0;
+let kills = 0;
+let repairKits = 1;
+let shake = 0;
+let lastTime = 0;
+let acc = 0;
+
+const input = {
+  keys: {},
+  moveX: 0,
+  moveY: 0,
+  aimX: 0,
+  aimZ: 1,
+  fire: false,
+  mg: false,
+  drag: false,
+  dragId: null,
+  joy: false,
+  joyId: null,
+  joyOrigin: null
+};
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function makeMat(hex, roughness = 0.85, metalness = 0.12) {
+  return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
+}
+
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  if (id) $(id).classList.add("active");
+  $("hud").classList.remove("on");
+  closeGarari();
+}
+
+function notify(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  if (!CONFIG.reducedMotion && el.animate) {
+    el.animate([
+      { opacity: 0, transform: "translate(-50%, -10px)" },
+      { opacity: 1, transform: "translate(-50%, 0px)", offset: 0.2 },
+      { opacity: 1, transform: "translate(-50%, 0px)", offset: 0.8 },
+      { opacity: 0, transform: "translate(-50%, 6px)" }
+    ], { duration: 1700, fill: "forwards" });
+  }
+}
+
+/* ==================== GARARI / COMMAND WHEEL LOGIC ==================== */
+function toggleGarari() {
+  $("garariWrap").classList.toggle("open");
+  AUDIO.click();
+}
+function closeGarari() {
+  $("garariWrap").classList.remove("open");
+  $("garariDrawer").classList.remove("open");
+}
+
+/* ==================== THREE.JS SCENE SETUP ==================== */
+function initThree() {
+  const canvas = $("renderCanvas");
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7a9196);
+  scene.fog = new THREE.FogExp2(0x7a8c88, 0.0042);
+
+  camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 280);
+  camera.position.set(0, 22, 24);
+
+  const hemi = new THREE.HemisphereLight(0xdce8f0, 0x3d382b, 0.85);
+  scene.add(hemi);
+
+  sunLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
+  sunLight.position.set(42, 68, 32);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 190;
+  const d = 82;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  scene.add(sunLight);
+
+  const groundGeo = new THREE.PlaneGeometry(CONFIG.world, CONFIG.world, 24, 24);
+  groundGeo.rotateX(-Math.PI / 2);
+  groundMesh = new THREE.Mesh(groundGeo, makeMat(0x9b875e, 0.95, 0.05));
+  groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
+
+  sceneryGroup = new THREE.Group();
+  scene.add(sceneryGroup);
+
+  window.addEventListener("resize", onResize);
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/* ==================== ENVIRONMENT & DESTRUCTIBLE PROPS ==================== */
+function buildBattlefield(terrain) {
+  while (sceneryGroup.children.length) sceneryGroup.remove(sceneryGroup.children[0]);
+  destructibles.forEach(d => scene.remove(d.mesh));
+  destructibles = [];
+  pickups.forEach(p => scene.remove(p.mesh));
+  pickups = [];
+
+  const groundColors = { desert: 0xa68b5b, normandy: 0x486b42, steppe: 0x6f8358 };
+  const fogColors = { desert: 0xb59f79, normandy: 0x6d8578, steppe: 0x7b8c85 };
+  groundMesh.material.color.setHex(groundColors[terrain] || 0x8a825c);
+  scene.background.setHex(fogColors[terrain] || 0x7a9196);
+  scene.fog.color.setHex(fogColors[terrain] || 0x7a8c88);
+
+  // Grid battle lines for spatial speed perception
+  const grid = new THREE.GridHelper(CONFIG.world, 32, 0x000000, 0x000000);
+  grid.material.opacity = 0.07;
+  grid.material.transparent = true;
+  grid.position.y = 0.03;
+  sceneryGroup.add(grid);
+
+  const rng = (a, b) => a + Math.random() * (b - a);
+
+  // Static terrain rocks & trees
+  for (let i = 0; i < 60; i++) {
+    const x = rng(-70, 70), z = rng(-70, 70);
+    if (Math.hypot(x, z - 26) < 13 || Math.hypot(x, z + 52) < 10) continue;
+
+    if (i % 3 === 0) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, rng(2.6, 4.5), 7), makeMat(0x574330, 0.9));
+      trunk.position.set(x, 1.5, z);
+      trunk.castShadow = true;
+      sceneryGroup.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(rng(1.3, 2.2), 0),
+        makeMat(terrain === "desert" ? 0x767448 : 0x355433, 0.88)
+      );
+      crown.position.set(x, rng(3.2, 4.4), z);
+      crown.castShadow = true;
+      sceneryGroup.add(crown);
+    } else {
+      const w = rng(1.4, 3.6), h = rng(0.7, 1.8), d = rng(1.4, 3.2);
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(Math.max(w, d) * 0.5, 0), makeMat(terrain === "desert" ? 0x8a7a5c : 0x626a52, 0.95));
+      rock.scale.set(1, h / Math.max(w, d), 1);
+      rock.position.set(x, h * 0.35, z);
+      rock.rotation.y = rng(0, Math.PI);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      sceneryGroup.add(rock);
+    }
+  }
+
+  // Destructible Tactical Cover (Supply Crates, Fuel Drums, Sandbag Barricades)
+  for (let i = 0; i < 42; i++) {
+    const x = rng(-64, 64), z = rng(-62, 56);
+    if (Math.hypot(x, z - 26) < 12) continue;
+
+    const kind = i % 4 === 0 ? "barrel" : (i % 2 === 0 ? "crate" : "sandbag");
+    let mesh, hp, radius;
+
+    if (kind === "barrel") {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.35, 10), makeMat(0x9e382c, 0.5, 0.4));
+      hp = 18; radius = 0.85;
+    } else if (kind === "crate") {
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), makeMat(0x8c6d43, 0.85, 0.1));
+      hp = 25; radius = 1.1;
+    } else {
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 1.1), makeMat(0xb5a57e, 0.95, 0.05));
+      hp = 45; radius = 1.6;
+    }
+
+    mesh.position.set(x, kind === "barrel" ? 0.68 : 0.62, z);
+    mesh.rotation.y = rng(0, Math.PI);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    destructibles.push({ mesh, kind, hp, radius, alive: true });
+  }
+}
+
+/* ==================== PROCEDURAL 3D TANK BUILDER ==================== */
+function createTankModel(colorHex, isHeavy = false) {
+  const root = new THREE.Group();
+  const scale = isHeavy ? 1.24 : 1.0;
+  root.scale.set(scale, scale, scale);
+
+  const bodyMat = makeMat(colorHex, 0.72, 0.22);
+  const trackMat = makeMat(0x222623, 0.9, 0.3);
+  const metalMat = makeMat(0x343833, 0.55, 0.5);
+
+  // Main Hull
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.88, 3.7), bodyMat);
+  hull.position.y = 0.82;
+  hull.castShadow = true;
+  hull.receiveShadow = true;
+  root.add(hull);
+
+  // Sloped Glacis Plate
+  const glacis = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.55, 0.95), bodyMat);
+  glacis.position.set(0, 0.9, -1.75);
+  glacis.rotation.x = 0.42;
+  glacis.castShadow = true;
+  root.add(glacis);
+
+  // Tracks & Road Wheels
+  [-1.34, 1.34].forEach(x => {
+    const track = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.65, 3.95), trackMat);
+    track.position.set(x, 0.52, 0);
+    track.castShadow = true;
+    root.add(track);
+
+    for (let w = 0; w < 5; w++) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.22, 10), metalMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x * 1.03, 0.48, -1.45 + w * 0.72);
+      root.add(wheel);
+    }
+  });
+
+  // Rotating Turret Assembly
+  const turret = new THREE.Group();
+  turret.position.y = 1.34;
+  root.add(turret);
+
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.98, 0.66, 8), bodyMat);
+  dome.castShadow = true;
+  turret.add(dome);
+
+  const mantlet = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.44, 0.55), metalMat);
+  mantlet.position.set(0, 0.02, -0.92);
+  turret.add(mantlet);
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.75, 10), metalMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.02, -2.05);
+  barrel.castShadow = true;
+  turret.add(barrel);
+
+  const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.18, 8), metalMat);
+  cupola.position.set(0.32, 0.38, 0.15);
+  turret.add(cupola);
+
+  return { root, turret, barrel };
+}
+
+/* ==================== TANK CLASS ==================== */
+class Tank {
+  constructor(data, x, z, isPlayer = false) {
+    this.data = { ...data };
+    this.isPlayer = isPlayer;
+    this.maxHp = data.hp;
+    this.hp = data.hp;
+    this.alive = true;
+    this.reload = 0;
+    this.mgcd = 0;
+    this.angle = isPlayer ? 0 : Math.PI;
+    this.turretAngle = this.angle;
+    this.recoil = 0;
+
+    const built = createTankModel(data.color, data.hp >= 220);
+    this.mesh = built.root;
+    this.turret = built.turret;
+    this.barrel = built.barrel;
+    this.mesh.position.set(x, 0, z);
+    scene.add(this.mesh);
+  }
+
+  update(dt) {
+    if (!this.alive) return;
+    this.reload = Math.max(0, this.reload - dt);
+    this.mgcd = Math.max(0, this.mgcd - dt);
+
+    if (this.recoil > 0) {
+      this.recoil = Math.max(0, this.recoil - dt * 3.5);
+      this.barrel.position.z = -2.05 + this.recoil * 0.42;
+    }
+
+    if (this.isPlayer) {
+      const mag = Math.hypot(input.moveX, input.moveY);
+      if (mag > 0.08) {
+        const target = Math.atan2(input.moveX, -input.moveY);
+        this.angle = lerpAngle(this.angle, target, Math.min(1, dt * 3.2));
+        const sp = this.data.speed * Math.min(1, mag);
+        const nx = this.mesh.position.x + Math.sin(this.angle) * sp * dt;
+        const nz = this.mesh.position.z - Math.cos(this.angle) * sp * dt;
+        this.mesh.position.x = clamp(nx, -72, 72);
+        this.mesh.position.z = clamp(nz, -72, 72);
+      }
+      this.turretAngle = Math.atan2(input.aimX, -input.aimZ);
+      this.mesh.rotation.y = -this.angle;
+      this.turret.rotation.y = -(this.turretAngle - this.angle);
+    }
+  }
+
+  fire(isMG = false) {
+    if (!this.alive) return null;
+    if (isMG) {
+      if (this.mgcd > 0) return null;
+      this.mgcd = 0.1;
+      AUDIO.tone(190 + Math.random() * 45, 0.045, "square", 0.045);
+    } else {
+      if (this.reload > 0) return null;
+      this.reload = this.data.reload;
+      this.recoil = 1.0;
+      AUDIO.shot();
+      if (this.isPlayer && !CONFIG.reducedMotion) shake = 0.32;
+    }
+
+    const dir = new THREE.Vector3(Math.sin(this.turretAngle), 0, -Math.cos(this.turretAngle));
+    const muzzle = this.mesh.position.clone().add(new THREE.Vector3(0, 1.38, 0)).addScaledVector(dir, 2.7);
+    spawnBurst(muzzle, isMG ? 0xffe066 : 0xffaa33, isMG ? 3 : 10, 4.5);
+
+    return {
+      pos: muzzle,
+      dir,
+      owner: this,
+      damage: isMG ? 5.5 : this.data.damage,
+      life: isMG ? 0.72 : 2.3,
+      speed: isMG ? 72 : 52,
+      mg: isMG
+    };
+  }
+
+  hit(dmg, isFlank = false) {
+    if (!this.alive) return;
+    const finalDmg = (dmg / this.data.armor) * (isFlank ? 1.6 : 1.0);
+    this.hp -= finalDmg;
+    AUDIO.hit();
+    spawnBurst(this.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), isFlank ? 0xff4522 : 0xffb347, isFlank ? 14 : 7, 6);
+
+    if (this.isPlayer && isFlank) notify("FLANK HIT RECEIVED!");
+    if (!this.isPlayer && isFlank && this.hp > 0) notify("FLANK CRITICAL (1.6×)");
+
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+      this.mesh.visible = false;
+      spawnBurst(this.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xff5e1a, 34, 11);
+      AUDIO.boom();
+      if (!CONFIG.reducedMotion) shake = Math.max(shake, 0.45);
+      // 45% chance to drop repair kit or credit crate
+      if (!this.isPlayer && Math.random() < 0.45) {
+        spawnPickup(this.mesh.position.x, this.mesh.position.z, Math.random() < 0.55 ? "repair" : "credit");
+      }
+    }
+  }
+}
+
+/* ==================== PICKUPS & PARTICLES ==================== */
+function spawnPickup(x, z, type) {
+  const color = type === "repair" ? 0x45d670 : 0xf0c243;
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), makeMat(color, 0.3, 0.4));
+  mesh.position.set(x, 0.9, z);
+  scene.add(mesh);
+  pickups.push({ mesh, type, bob: Math.random() * 6 });
+}
+
+function spawnBurst(pos, hex, count, spread = 7) {
+  const actual = CONFIG.quality === "low" ? Math.ceil(count * 0.4) : count;
+  for (let i = 0; i < actual; i++) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.22, 0.22, 0.22),
+      new THREE.MeshBasicMaterial({ color: hex })
+    );
+    m.position.copy(pos);
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * spread, Math.random() * spread * 0.85, (Math.random() - 0.5) * spread),
+      life: 0.4 + Math.random() * 0.55
+    });
+  }
+}
+
+function addProjectile(p) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(p.mg ? 0.1 : 0.22, 6, 6),
+    new THREE.MeshBasicMaterial({ color: p.mg ? 0xffe875 : 0xff9d3b })
+  );
+  mesh.position.copy(p.pos);
+  scene.add(mesh);
+  projectiles.push({ ...p, mesh });
+}
+
+/* ==================== CAMPAIGN MISSION FLOW ==================== */
+function clearBattle() {
+  projectiles.forEach(p => scene.remove(p.mesh));
+  projectiles = [];
+  particles.forEach(p => scene.remove(p.mesh));
+  particles = [];
+  enemies.forEach(e => scene.remove(e.mesh));
+  enemies = [];
+  destructibles.forEach(d => scene.remove(d.mesh));
+  destructibles = [];
+  pickups.forEach(p => scene.remove(p.mesh));
+  pickups = [];
+  if (player) { scene.remove(player.mesh); player = null; }
+  if (markerMesh) { scene.remove(markerMesh); markerMesh = null; }
+}
+
+function spawnMission(id) {
+  missionIndex = id;
+  const m = MISSIONS[id];
+  clearBattle();
+  buildBattlefield(m.terrain);
+
+  const base = VEHICLES[SAVE.data.vehicle];
+  const d = { ...base };
+  const u = SAVE.data.upgrades;
+  d.speed += u.engine * 1.4;
+  d.armor += u.armor * 0.14;
+  d.damage += u.gun * 5.5;
+  d.reload = Math.max(0.68, d.reload - u.crew * 0.13);
+
+  player = new Tank(d, 0, 26, true);
+  repairKits = 1 + Math.floor(u.crew / 2);
+  $("repairCount").textContent = repairKits;
+
+  m.waves.forEach(([type, count]) => {
+    for (let i = 0; i < count; i++) {
+      const ed = { ...ENEMIES[type] };
+      if (id >= 3) {
+        ed.hp *= 1 + (id - 2) * 0.12;
+        ed.damage *= 1 + (id - 2) * 0.1;
+      }
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 32 + Math.random() * 28;
+      const ex = clamp(Math.cos(ang) * rad, -66, 66);
+      const ez = clamp(-Math.abs(Math.sin(ang) * rad) - 14, -66, 10);
+      const enemy = new Tank(ed, ex, ez, false);
+      enemy.aiStrafe = Math.random() < 0.5 ? 1 : -1;
+      enemy.aiTimer = 1 + Math.random() * 1.5;
+      enemies.push(enemy);
+    }
+  });
+
+  if (m.goal === "marker") {
+    markerMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.2, 0.25, 24),
+      new THREE.MeshBasicMaterial({ color: 0x45e88e, transparent: true, opacity: 0.72 })
+    );
+    markerMesh.position.set(0, 0.15, -54);
+    scene.add(markerMesh);
+  }
+
+  score = 0;
+  kills = 0;
+  gameState = "playing";
+  $("objective").textContent = m.objective.toUpperCase();
+  $("hp").style.width = "100%";
+  $("score").textContent = "000";
+  showScreen(null);
+  $("hud").classList.add("on");
+  notify("OPERATION: " + m.name.toUpperCase());
+  AUDIO.unlock();
+}
+
+/* ==================== ENEMY AI & TACTICAL COMBAT ==================== */
+function updateEnemyAI(e, dt) {
+  if (!e.alive || !player || !player.alive) return;
+  const dx = player.mesh.position.x - e.mesh.position.x;
+  const dz = player.mesh.position.z - e.mesh.position.z;
+  const dist = Math.hypot(dx, dz);
+  const targetAngle = Math.atan2(dx, -dz);
+
+  // Flanking manoeuvre when close enough
+  const flankOffset = dist < e.data.range * 0.85 ? e.aiStrafe * 0.55 : 0;
+  e.angle = lerpAngle(e.angle, targetAngle + flankOffset, Math.min(1, dt * 1.1));
+  e.turretAngle = lerpAngle(e.turretAngle, targetAngle, Math.min(1, dt * 2.2));
+
+  e.mesh.rotation.y = -e.angle;
+  e.turret.rotation.y = -(e.turretAngle - e.angle);
+
+  if (e.data.speed > 0 && dist > e.data.range * 0.55) {
+    const nx = e.mesh.position.x + Math.sin(e.angle) * e.data.speed * 0.58 * dt;
+    const nz = e.mesh.position.z - Math.cos(e.angle) * e.data.speed * 0.58 * dt;
+    e.mesh.position.x = clamp(nx, -70, 70);
+    e.mesh.position.z = clamp(nz, -70, 70);
+  }
+
+  e.aiTimer -= dt;
+  if (dist < e.data.range && e.aiTimer <= 0) {
+    e.aiTimer = 1.75 + Math.random() * 1.35;
+    const shell = e.fire(false);
+    if (shell) addProjectile(shell);
+  }
+}
+
+function useRepairKit() {
+  if (gameState !== "playing" || !player || !player.alive) return;
+  if (repairKits <= 0) { notify("NO REPAIR KITS LEFT"); return; }
+  if (player.hp >= player.maxHp) { notify("HULL AT FULL INTEGRITY"); return; }
+  repairKits--;
+  $("repairCount").textContent = repairKits;
+  player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.45);
+  AUDIO.pickup();
+  spawnBurst(player.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x45e88e, 14, 5);
+  notify("FIELD REPAIR APPLIED (+45%)");
+}
+
+function updateBattle(dt) {
+  if (gameState !== "playing" || !player) return;
+
+  player.update(dt);
+
+  if (input.fire) {
+    const p = player.fire(false);
+    if (p) addProjectile(p);
+    input.fire = false;
+  }
+  if (input.mg) {
+    const p = player.fire(true);
+    if (p) addProjectile(p);
+  }
+
+  enemies.forEach(e => updateEnemyAI(e, dt));
+
+  // Update Projectiles & Collisions
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.mesh.position.addScaledVector(p.dir, p.speed * dt);
+    p.life -= dt;
+    let hit = false;
+
+    // Check destructible cover collision
+    for (let j = destructibles.length - 1; j >= 0; j--) {
+      const d = destructibles[j];
+      if (!d.alive) continue;
+      if (Math.hypot(p.mesh.position.x - d.mesh.position.x, p.mesh.position.z - d.mesh.position.z) < d.radius) {
+        d.hp -= p.damage;
+        hit = true;
+        spawnBurst(p.mesh.position, 0xd4b475, 5, 4);
+        if (d.hp <= 0) {
+          d.alive = false;
+          scene.remove(d.mesh);
+          destructibles.splice(j, 1);
+          const isBarrel = d.kind === "barrel";
+          spawnBurst(d.mesh.position, isBarrel ? 0xff5722 : 0x9e8256, isBarrel ? 22 : 12, 8);
+          if (isBarrel) {
+            AUDIO.boom();
+            // Area blast damages nearby enemies
+            enemies.forEach(en => {
+              if (en.alive && en.mesh.position.distanceTo(d.mesh.position) < 6.5) en.hit(45, true);
+            });
+          } else {
+            AUDIO.hit();
+            if (Math.random() < 0.35) spawnPickup(d.mesh.position.x, d.mesh.position.z, "credit");
+          }
+        }
+        break;
+      }
+    }
+
+    // Check Tank collisions
+    if (!hit) {
+      const targets = p.owner === player ? enemies : [player];
+      for (const t of targets) {
+        if (!t || !t.alive) continue;
+        const dist = Math.hypot(p.mesh.position.x - t.mesh.position.x, p.mesh.position.z - t.mesh.position.z);
+        if (dist < 2.15) {
+          const hitAngle = Math.atan2(p.mesh.position.x - t.mesh.position.x, -(p.mesh.position.z - t.mesh.position.z));
+          const rel = Math.abs(lerpAngle(t.angle, hitAngle, 1) - t.angle);
+          const isFlank = rel > 1.05;
+          t.hit(p.damage, isFlank);
+          if (p.owner === player && !t.alive) {
+            kills++;
+            score += t.data.score || 100;
+            SAVE.data.kills++;
+          }
+          hit = true;
+          break;
+        }
+      }
+    }
+
+    if (hit || p.life <= 0) {
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // Update Pickups
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const pk = pickups[i];
+    pk.bob += dt * 3.5;
+    pk.mesh.rotation.y += dt * 2.2;
+    pk.mesh.position.y = 0.85 + Math.sin(pk.bob) * 0.2;
+    if (player.alive && player.mesh.position.distanceTo(pk.mesh.position) < 2.8) {
+      AUDIO.pickup();
+      if (pk.type === "repair") {
+        repairKits++;
+        $("repairCount").textContent = repairKits;
+        notify("SUPPLY DROP: +1 REPAIR KIT");
+      } else {
+        score += 75;
+        notify("SUPPLY DROP: +75 CREDITS");
+      }
+      scene.remove(pk.mesh);
+      pickups.splice(i, 1);
+    }
+  }
+
+  // Update Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    pt.mesh.position.addScaledVector(pt.vel, dt);
+    pt.vel.y -= 12 * dt;
+    pt.mesh.scale.multiplyScalar(0.96);
+    if (pt.life <= 0) {
+      scene.remove(pt.mesh);
+      particles.splice(i, 1);
+    }
+  }
+
+  // Camera Follow + Shake
+  const camProfiles = [
+    { y: 20, z: 22 },
+    { y: 12, z: 14 },
+    { y: 32, z: 30 }
+  ];
+  const prof = camProfiles[CONFIG.camMode] || camProfiles[0];
+  const desiredCam = new THREE.Vector3(player.mesh.position.x, prof.y, player.mesh.position.z + prof.z);
+  if (shake > 0) {
+    shake = Math.max(0, shake - dt * 1.8);
+    desiredCam.x += (Math.random() - 0.5) * shake * 1.4;
+    desiredCam.y += (Math.random() - 0.5) * shake * 1.4;
+  }
+  camera.position.lerp(desiredCam, Math.min(1, dt * 5.5));
+  camera.lookAt(player.mesh.position.x, 1.0, player.mesh.position.z - 2.5);
+
+  // Update HUD Bars & Radar
+  $("hp").style.width = Math.max(0, (player.hp / player.maxHp) * 100) + "%";
+  const reloadPct = player.reload <= 0 ? 100 : Math.max(0, (1 - player.reload / player.data.reload) * 100);
+  $("reloadBar").style.width = reloadPct + "%";
+  $("score").textContent = String(score).padStart(3, "0");
+  drawRadar();
+
+  // Win / Loss Checks
+  if (!player.alive) {
+    finishMission(false);
+    return;
+  }
+
+  const remaining = enemies.filter(e => e.alive).length;
+  const goal = MISSIONS[missionIndex].goal;
+  let won = remaining === 0;
+  if (typeof goal === "number") won = kills >= goal;
+  if (goal === "marker" && markerMesh && player.mesh.position.distanceTo(markerMesh.position) < 5.2) won = true;
+
+  if (won) finishMission(true);
+}
+
+/* ==================== TACTICAL RADAR MINIMAP ==================== */
+function drawRadar() {
+  const c = $("radarCanvas");
+  if (!c || !player) return;
+  const ctx = c.getContext("2d");
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+  ctx.clearRect(0, 0, w, h);
+
+  // Range rings
+  ctx.strokeStyle = "rgba(130, 175, 130, 0.25)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI * 2); ctx.stroke();
+
+  const scale = 0.72;
+  // Extraction Marker
+  if (markerMesh) {
+    const mx = cx + (markerMesh.position.x - player.mesh.position.x) * scale;
+    const mz = cy + (markerMesh.position.z - player.mesh.position.z) * scale;
+    ctx.fillStyle = "#45e88e";
+    ctx.beginPath(); ctx.arc(clamp(mx, 8, w - 8), clamp(mz, 8, h - 8), 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Enemies
+  enemies.forEach(e => {
+    if (!e.alive) return;
+    const ex = cx + (e.mesh.position.x - player.mesh.position.x) * scale;
+    const ez = cy + (e.mesh.position.z - player.mesh.position.z) * scale;
+    if (Math.hypot(ex - cx, ez - cy) < 54) {
+      ctx.fillStyle = e.data.hp >= 220 ? "#ff3b30" : "#ff8c42";
+      ctx.beginPath(); ctx.arc(ex, ez, e.data.hp >= 220 ? 4.2 : 3, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+
+  // Player + Turret Cone
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(player.turretAngle);
+  ctx.fillStyle = "rgba(224, 184, 92, 0.28)";
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10, -24); ctx.lineTo(10, -24); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#e0b85c";
+  ctx.beginPath(); ctx.arc(cx, cy, 3.8, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ==================== RESULTS & GARAGE UI ==================== */
+function finishMission(win) {
+  gameState = "results";
+  $("hud").classList.remove("on");
+  closeGarari();
+
+  if (win) {
+    const reward = 120 + score + kills * 30;
+    SAVE.data.credits += reward;
+    if (!SAVE.data.unlocked.includes(missionIndex + 1) && missionIndex < MISSIONS.length - 1) {
+      SAVE.data.unlocked.push(missionIndex + 1);
+    }
+    VEHICLES.forEach(v => {
+      if (SAVE.data.credits >= v.cost && !SAVE.data.owned.includes(v.id)) SAVE.data.owned.push(v.id);
+    });
+    SAVE.data.scores[missionIndex] = Math.max(SAVE.data.scores[missionIndex] || 0, score);
+    SAVE.write();
+
+    $("resultTitle").textContent = "OPERATION SUCCESS";
+    $("resultStats").innerHTML = `
+      <p>Confirmed Vehicle Eliminations: <b>${kills}</b></p>
+      <p>Combat Score: <b>${score}</b></p>
+      <p>Requisition Earned: <b>+${reward} Credits</b></p>
+      <p>Total War Chest: <b>${SAVE.data.credits} Credits</b></p>
+    `;
+  } else {
+    $("resultTitle").textContent = "VEHICLE KNOCKED OUT";
+    $("resultStats").innerHTML = `
+      <p>Your tank was disabled in combat. Upgrade armour or use flanking cover.</p>
+      <p>Eliminations: <b>${kills}</b> · Score: <b>${score}</b></p>
+    `;
+  }
+  $("results").classList.add("active");
+}
+
+function populateMissions() {
+  const list = $("missionList");
+  list.innerHTML = "";
+  MISSIONS.forEach((m, i) => {
+    const unlocked = SAVE.data.unlocked.includes(i);
+    const btn = document.createElement("button");
+    btn.className = "mission panel" + (unlocked ? "" : " locked");
+    btn.innerHTML = `
+      <div>
+        <span class="eyebrow">OP 0${i + 1} · ${m.year}</span>
+        <h3>${m.name}</h3>
+        <p>${m.desc}</p>
+      </div>
+      <p style="color:var(--cream);font-weight:700;margin-top:8px;">${unlocked ? "🎯 " + m.objective : "🔒 Complete previous operation"}</p>
+    `;
+    if (unlocked) {
+      btn.onclick = () => { AUDIO.click(); spawnMission(i); };
+    } else {
+      btn.disabled = true;
+    }
+    list.appendChild(btn);
+  });
+}
+
+function populateGarage() {
+  const t = VEHICLES[SAVE.data.vehicle];
+  const u = SAVE.data.upgrades;
+  $("tankInfo").innerHTML = `
+    <div class="eyebrow">Active Command Vehicle</div>
+    <h2 style="margin:4px 0;color:var(--gold);">${t.name}</h2>
+    <p style="margin:4px 0;">${t.role}</p>
+    <p class="small">Hull: <b>${t.hp}</b> · Speed: <b>${(t.speed + u.engine * 1.4).toFixed(1)}</b> · Cannon: <b>${(t.damage + u.gun * 5.5).toFixed(0)}</b> · Reload: <b>${Math.max(0.68, t.reload - u.crew * 0.13).toFixed(2)}s</b></p>
+    <p style="margin:6px 0 0;">Available Requisition: <b style="color:var(--gold);">${SAVE.data.credits} Credits</b> · Fleet Unlocked: <b>${SAVE.data.owned.length}/${VEHICLES.length}</b></p>
+  `;
+
+  const upList = $("upgradeList");
+  upList.innerHTML = "";
+  const upgrades = [
+    ["engine", "V-12 Engine Overhaul", 100, "+1.4 Top Speed & Traverse"],
+    ["armor",  "Appliqué Steel Plating", 130, "+14% Armour Protection"],
+    ["gun",    "APCBC Tungsten Shells", 160, "+5.5 Main Gun Penetration"],
+    ["crew",   "Veteran Loader Drills", 140, "-0.13s Reload & +Repair Kit"]
+  ];
+
+  upgrades.forEach(([id, title, baseCost, desc]) => {
+    const lvl = SAVE.data.upgrades[id];
+    const cost = baseCost + lvl * 45;
+    const btn = document.createElement("button");
+    btn.className = "panel";
+    btn.style.textAlign = "left";
+    btn.innerHTML = `
+      <div class="eyebrow">Tier ${lvl} / 4</div>
+      <strong style="font-size:15px;">${title}</strong>
+      <p class="small" style="margin:4px 0;">${desc}</p>
+      <span class="eyebrow">${lvl >= 4 ? "MAXED OUT" : (SAVE.data.credits >= cost ? "UPGRADE · " + cost + " CR" : "NEED " + cost + " CR")}</span>
+    `;
+    btn.disabled = lvl >= 4 || SAVE.data.credits < cost;
+    btn.onclick = () => {
+      SAVE.data.credits -= cost;
+      SAVE.data.upgrades[id]++;
+      SAVE.write();
+      populateGarage();
+      AUDIO.pickup();
+    };
+    upList.appendChild(btn);
+  });
+}
+
+function cycleVehicle(dir) {
+  let idx = SAVE.data.vehicle;
+  for (let n = 0; n < VEHICLES.length; n++) {
+    idx = (idx + dir + VEHICLES.length) % VEHICLES.length;
+    if (SAVE.data.owned.includes(VEHICLES[idx].id)) break;
+  }
+  SAVE.data.vehicle = idx;
+  SAVE.write();
+  populateGarage();
+  AUDIO.click();
+}
+
+/* ==================== INPUT HANDLING (TOUCH, MOUSE, KEYBOARD, GAMEPAD) ==================== */
+function aimFromClientXY(clientX, clientY) {
+  if (!camera || !player) return;
+  pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const target = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, target)) {
+    input.aimX = target.x - player.mesh.position.x;
+    input.aimZ = target.z - player.mesh.position.z;
+  }
+}
+
+function setupInput() {
+  const canvas = $("renderCanvas");
+
+  window.addEventListener("keydown", e => {
+    input.keys[e.code] = true;
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+    AUDIO.unlock();
+    if (e.code === "KeyP" && gameState === "playing") pauseGame();
+    if (e.code === "KeyR" && gameState === "playing") useRepairKit();
+    if (e.code === "KeyC" && gameState === "playing") {
+      CONFIG.camMode = (CONFIG.camMode + 1) % 3;
+      notify(["CAMERA: TACTICAL", "CAMERA: CLOSE ACTION", "CAMERA: HIGH OVERVIEW"][CONFIG.camMode]);
+    }
+  });
+  window.addEventListener("keyup", e => { input.keys[e.code] = false; });
+  window.addEventListener("blur", () => { if (gameState === "playing") pauseGame(); });
+  window.addEventListener("contextmenu", e => e.preventDefault());
+
+  // Battlefield Pointer Aiming & Firing (Mouse + Touch Drag on Open Canvas)
+  canvas.addEventListener("pointerdown", e => {
+    if (gameState !== "playing") return;
+    AUDIO.unlock();
+    if (e.pointerType === "mouse") {
+      aimFromClientXY(e.clientX, e.clientY);
+      if (e.button === 2) input.mg = true;
+      else input.fire = true;
+    } else {
+      input.drag = true;
+      input.dragId = e.pointerId;
+      aimFromClientXY(e.clientX, e.clientY);
+    }
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (gameState !== "playing") return;
+    if (e.pointerType === "mouse") {
+      aimFromClientXY(e.clientX, e.clientY);
+    } else if (input.drag && e.pointerId === input.dragId) {
+      aimFromClientXY(e.clientX, e.clientY);
+    }
+  });
+
+  const endCanvasDrag = e => {
+    if (e.pointerType === "mouse") input.mg = false;
+    if (e.pointerId === input.dragId) { input.drag = false; input.dragId = null; }
+  };
+  canvas.addEventListener("pointerup", endCanvasDrag);
+  canvas.addEventListener("pointercancel", endCanvasDrag);
+
+  // Virtual Touch Joystick
+  const stick = $("stick"), knob = $("knob");
+  stick.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    stick.setPointerCapture(e.pointerId);
+    input.joy = true;
+    input.joyId = e.pointerId;
+    const r = stick.getBoundingClientRect();
+    input.joyOrigin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    AUDIO.unlock();
+  });
+
+  stick.addEventListener("pointermove", e => {
+    if (!input.joy || e.pointerId !== input.joyId) return;
+    let dx = e.clientX - input.joyOrigin.x;
+    let dy = e.clientY - input.joyOrigin.y;
+    const dist = Math.hypot(dx, dy);
+    const maxR = 40;
+    if (dist > maxR) { dx *= maxR / dist; dy *= maxR / dist; }
+    input.moveX = dx / maxR;
+    input.moveY = dy / maxR;
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  });
+
+  const endStick = e => {
+    if (e.pointerId !== input.joyId && input.joyId !== null) return;
+    input.joy = false;
+    input.joyId = null;
+    input.moveX = 0;
+    input.moveY = 0;
+    knob.style.transform = "translate(-50%, -50%)";
+  };
+  stick.addEventListener("pointerup", endStick);
+  stick.addEventListener("pointercancel", endStick);
+
+  // Fire, MG & Repair Buttons
+  const bindHoldBtn = (id, key) => {
+    const el = $(id);
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      input[key] = true;
+      AUDIO.unlock();
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => {
+      el.addEventListener(ev, () => { input[key] = false; });
+    });
+  };
+  bindHoldBtn("fire", "fire");
+  bindHoldBtn("mg", "mg");
+  $("repairBtn").addEventListener("pointerdown", e => { e.preventDefault(); useRepairKit(); });
+}
+
+function pollKeyboardAndGamepad() {
+  const k = input.keys;
+  const kx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+  const ky = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0);
+  if (!input.joy) {
+    input.moveX = kx;
+    input.moveY = ky;
+  }
+  if (k.Space) input.fire = true;
+  if (k.KeyF) input.mg = true;
+
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const p of pads) {
+    if (!p) continue;
+    if (!input.joy) {
+      if (Math.abs(p.axes[0]) > 0.14) input.moveX = p.axes[0];
+      if (Math.abs(p.axes[1]) > 0.14) input.moveY = p.axes[1];
+    }
+    if (Math.hypot(p.axes[2] || 0, p.axes[3] || 0) > 0.18) {
+      input.aimX = p.axes[2];
+      input.aimZ = p.axes[3];
+    }
+    if (p.buttons[7]?.pressed || p.buttons[0]?.pressed) input.fire = true;
+    if (p.buttons[6]?.pressed || p.buttons[1]?.pressed) input.mg = true;
+    if (p.buttons[3]?.pressed) useRepairKit();
+  }
+}
+
+function pauseGame() {
+  if (gameState !== "playing") return;
+  gameState = "paused";
+  closeGarari();
+  $("pause").classList.add("active");
+  $("hud").classList.remove("on");
+}
+
+/* ==================== UI BINDINGS & MAIN LOOP ==================== */
+function bindUI() {
+  $("play").onclick = () => { AUDIO.click(); populateMissions(); showScreen("missions"); };
+  $("missionBack").onclick = () => showScreen("title");
+
+  $("garage").onclick = () => { AUDIO.click(); populateGarage(); showScreen("garage"); };
+  $("garageBack").onclick = () => showScreen("title");
+  $("tankPrev").onclick = () => cycleVehicle(-1);
+  $("tankNext").onclick = () => cycleVehicle(1);
+
+  $("options").onclick = () => showScreen("options");
+  $("optionsBack").onclick = () => showScreen("title");
+  $("history").onclick = () => showScreen("history");
+  $("historyBack").onclick = () => showScreen("title");
+  $("tutorial").onclick = () => showScreen("tutorial");
+  $("tutorialBack").onclick = () => showScreen("title");
+
+  // Garari Command Wheel Bindings
+  $("garariBtn").onclick = toggleGarari;
+  $("spokeHelp").onclick = () => {
+    AUDIO.click();
+    $("garariDrawer").classList.toggle("open");
+  };
+  $("garariClose").onclick = () => {
+    AUDIO.click();
+    $("garariDrawer").classList.remove("open");
+  };
+  $("spokeCam").onclick = () => {
+    AUDIO.click();
+    CONFIG.camMode = (CONFIG.camMode + 1) % 3;
+    notify(["CAMERA: TACTICAL", "CAMERA: CLOSE ACTION", "CAMERA: HIGH OVERVIEW"][CONFIG.camMode]);
+  };
+  $("spokePause").onclick = pauseGame;
+
+  $("resume").onclick = () => {
+    gameState = "playing";
+    showScreen(null);
+    $("hud").classList.add("on");
+  };
+  $("restart").onclick = () => spawnMission(missionIndex);
+  $("quit").onclick = () => { clearBattle(); gameState = "menu"; showScreen("title"); };
+
+  $("continue").onclick = () => {
+    const next = Math.min(MISSIONS.length - 1, missionIndex + 1);
+    if (SAVE.data.unlocked.includes(next)) spawnMission(next);
+    else showScreen("title");
+  };
+  $("resultMenu").onclick = () => { clearBattle(); gameState = "menu"; showScreen("title"); };
+
+  $("quality").onchange = e => {
+    CONFIG.quality = e.target.value;
+    renderer.setPixelRatio(e.target.value === "high" ? Math.min(window.devicePixelRatio || 1, 2) : e.target.value === "med" ? 1.25 : 0.85);
+    sunLight.castShadow = e.target.value !== "low";
+  };
+  $("fps").onchange = e => { CONFIG.fps = +e.target.value; };
+  $("volume").oninput = e => { CONFIG.volume = +e.target.value; AUDIO.sync(); };
+  $("mute").onchange = e => { CONFIG.muted = e.target.checked; AUDIO.sync(); };
+  $("motion").onchange = e => { CONFIG.reducedMotion = e.target.checked; };
+
+  $("fullscreen").onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+  $("reset").onclick = () => {
+    if (confirm("Reset all campaign progress, credits, and upgrades?")) {
+      SAVE.reset();
+      populateGarage();
+      notify("CAMPAIGN SAVE RESET");
+    }
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && gameState === "playing") pauseGame();
+  });
+}
+
+function lerpAngle(a, b, t) {
+  const d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return a + d * t;
+}
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function gameLoop(now) {
+  requestAnimationFrame(gameLoop);
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000 || 0);
+  lastTime = now;
+  acc += rawDt;
+  const step = 1 / CONFIG.fps;
+  if (acc < step) return;
+  const dt = acc;
+  acc = 0;
+
+  if (gameState === "playing") {
+    pollKeyboardAndGamepad();
+    updateBattle(dt);
+  }
+  if (renderer && scene && camera) {
+    renderer.render(scene, camera);
+  }
+}
+
+function boot() {
+  SAVE.load();
+  try {
+    if (typeof THREE === "undefined") throw new Error("Three.js failed to load from CDN. Check internet connection.");
+    initThree();
+    setupInput();
+    bindUI();
+    requestAnimationFrame(gameLoop);
+    window.addEventListener("pointerdown", () => AUDIO.unlock(), { once: true });
+  } catch (err) {
+    const el = $("error");
+    el.style.display = "block";
+    el.textContent = "Engine Initialization Error: " + err.message;
+    console.error(err);
+  }
+}
+
+boot();
+</script>
+</body>
+  </html>
