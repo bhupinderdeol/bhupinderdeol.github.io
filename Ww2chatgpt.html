@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101712">
+<title>IRON FRONT 194X — World War II Tank Combat</title>
+<style>
+:root{--gold:#d8b45a;--ink:#101712;--panel:rgba(13,20,17,.88);--line:#52604d;--cream:#e9e4d4;--muted:#a8b09e;--red:#d45a4d;--green:#91b56d}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101712;color:var(--cream);font:14px/1.4 system-ui,Segoe UI,sans-serif;touch-action:none}#renderCanvas{width:100%;height:100%;display:block;outline:0;touch-action:none}#game{position:fixed;inset:0}button,select,input{font:inherit}button{color:var(--cream);background:linear-gradient(#354236,#202a23);border:1px solid #718066;border-radius:6px;padding:10px 15px;font-weight:700;cursor:pointer;letter-spacing:.04em}button:active{transform:scale(.97)}button.primary{background:linear-gradient(#dfbd68,#a47d2c);color:#17170f;border-color:#f1d88c}button.danger{background:#71332c;border-color:#c66b5d}.screen{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;padding:22px max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at center,rgba(17,26,20,.78),rgba(4,8,6,.96));overflow:auto}.screen.active{display:flex}.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px #0008;border-radius:10px;padding:16px;backdrop-filter:blur(8px)}.logo{font-size:clamp(34px,8vw,68px);font-weight:950;letter-spacing:.09em;color:var(--gold);text-shadow:0 4px 24px #d8a83c55;text-align:center}.tag{color:var(--muted);letter-spacing:.22em;text-transform:uppercase;text-align:center;margin:5px 0 24px}.menu{width:min(360px,92vw);display:grid;gap:10px}.menu button{padding:13px}.eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}.copy{max-width:760px;color:#c5cabb;line-height:1.6}.cardlist{width:min(760px,94vw);display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:12px 0}.mission{cursor:pointer;text-align:left;min-height:120px}.mission h3{margin:4px 0;color:var(--gold)}.mission p{margin:4px 0;color:var(--muted);font-size:12px}.mission.locked{opacity:.42;cursor:not-allowed}.row{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin:9px 0}.small{font-size:12px;color:var(--muted)}.hud{position:fixed;z-index:3;inset:0;pointer-events:none;display:none}.hud.on{display:block}.topbar{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:15px;align-items:center;white-space:nowrap;max-width:94vw}.meter{width:150px;height:9px;background:#30382e;border:1px solid #68735e;border-radius:8px;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#9a322b,#e0a34b)}.objective{font-size:12px;color:#f0dfb1}.pause{position:absolute;right:12px;top:max(10px,env(safe-area-inset-top));pointer-events:auto}.controls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 16px}.stick{width:130px;height:130px;border-radius:50%;border:2px solid #ffffff44;background:#ffffff13;position:relative;pointer-events:auto;touch-action:none}.knob{position:absolute;width:48px;height:48px;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);background:#d8b45acc;border:2px solid #fff8}.firestack{display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:auto}.fire{width:76px;height:76px;border-radius:50%;background:#963b30dd;border:2px solid #e78c70;font-weight:900}.fire.mg{width:56px;height:56px;background:#426d83dd;border-color:#83b8d0;font-size:11px}.reticle{position:absolute;left:50%;top:48%;width:28px;height:28px;border:1px solid #f1e7c2aa;border-radius:50%;transform:translate(-50%,-50%)}.reticle:before,.reticle:after{content:"";position:absolute;background:#f1e7c2aa}.reticle:before{width:1px;height:42px;left:13px;top:-8px}.reticle:after{height:1px;width:42px;top:13px;left:-8px}.toast{position:absolute;left:50%;top:23%;transform:translateX(-50%);color:var(--gold);font-weight:900;text-shadow:0 2px 6px #000;font-size:18px}.wide{width:min(760px,94vw)}#creditsText{max-height:48vh;overflow:auto}#error{position:fixed;z-index:20;bottom:8px;left:8px;right:8px;color:#ffd9d2;background:#521d1d;padding:8px;display:none;font-size:12px}.mobilehint{display:none}@media(max-width:700px){.topbar{gap:7px;padding:8px 10px;font-size:11px}.meter{width:95px}.controls{padding:0 12px}.stick{width:112px;height:112px}.fire{width:68px;height:68px}.mobilehint{display:block}.tag{font-size:10px}.screen{padding-top:28px;padding-bottom:28px}}@media(orientation:portrait) and (max-width:700px){.topbar{top:8px}.controls{bottom:12px}}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="renderCanvas"></canvas></div>
+<div id="error"></div>
+<section id="title" class="screen active">
+ <div class="eyebrow">A procedural historical combat experience</div><div class="logo">IRON FRONT<br>194X</div><div class="tag">World War II · Armoured warfare · Campaign</div>
+ <div class="menu"><button class="primary" id="play">DEPLOY CAMPAIGN</button><button id="tutorial">FIELD MANUAL / CONTROLS</button><button id="garage">MOTOR POOL / UPGRADES</button><button id="options">SETTINGS</button><button id="history">HISTORY & SOURCES</button></div>
+ <p class="small">Single-player · Local save · Keyboard / Touch / Gamepad</p>
+</section>
+<section id="missions" class="screen"><div class="eyebrow">Operations desk</div><h2>Select a theatre</h2><div id="missionList" class="cardlist"></div><button id="missionBack">Return</button></section>
+<section id="garage" class="screen"><div class="eyebrow">Motor pool</div><h2>Vehicle & field upgrades</h2><div id="tankInfo" class="panel wide"></div><div class="row"><button id="tankPrev">◀ VEHICLE</button><button id="tankNext">VEHICLE ▶</button></div><div id="upgradeList" class="cardlist"></div><button id="garageBack">Return</button></section>
+<section id="options" class="screen"><div class="eyebrow">Configuration</div><h2>Settings</h2><div class="panel wide">
+ <div class="row">Graphics <select id="quality"><option value="low">Low</option><option value="med" selected>Medium</option><option value="high">High</option></select> FPS <select id="fps"><option>30</option><option selected>60</option><option>120</option></select></div>
+ <div class="row">Master volume <input id="volume" type="range" min="0" max="1" step=".05" value=".65"></div><div class="row"><label><input id="mute" type="checkbox"> Mute audio</label><label><input id="motion" type="checkbox"> Reduced motion</label></div>
+ <div class="row"><button id="fullscreen">FULLSCREEN</button><button class="danger" id="reset">RESET SAVE</button></div></div><button id="optionsBack">Return</button></section>
+<section id="history" class="screen"><div class="eyebrow">Historical notes</div><h2>Credits & History</h2><div id="creditsText" class="panel wide copy">
+ <p><b>M4 Sherman:</b> The National WWII Museum records a five-person crew, 75 mm main gun and sustained level-ground speed of 26 mph for its M4A3 example. Individual variants differed.</p>
+ <p><b>T-34:</b> The 76.2 mm-armed T-34 was a major Soviet medium tank. Armour slope, production variants and battlefield conditions mattered as much as nominal thickness.</p>
+ <p><b>Campaign setting:</b> Operations are inspired by North Africa (1942–43), the Eastern Front (1943), Normandy (1944), and late-war European operations. Mission scenarios are fictional composites, not claims to recreate a specific battle.</p>
+ <p><b>Design approach:</b> Short objectives, readable enemy silhouettes, cover, flanking bonuses, repair opportunities and gradual difficulty address common action-game needs for clear feedback and varied pacing. All models, effects and audio are generated procedurally for this prototype.</p>
+ <hr><p><b>Sources consulted</b></p>
+ <p>• The National WWII Museum — <a href="https://www.nationalww2museum.org/visit/museum-campus/us-freedom-pavilion/vehicles-war/m4-sherman-tank" target="_blank" rel="noopener">M4 Sherman Tank</a>.</p>
+ <p>• U.S. Army — <a href="https://www.benning.army.mil/armor/eARMOR/" target="_blank" rel="noopener">ARMOR professional journal archive</a>, Sherman armour and mobility discussion.</p>
+ <p>• Babylon.js — <a href="https://www.babylonjs.com/specifications/" target="_blank" rel="noopener">engine specifications</a> and <a href="https://doc.babylonjs.com/setup/support/webGPU" target="_blank" rel="noopener">WebGPU / WebGL support</a>.</p>
+ <p>• Babylon.js — <a href="https://doc.babylonjs.com/features/featuresDeepDive/physics" target="_blank" rel="noopener">physics integration documentation</a>.</p>
+ <p class="small">The game uses simplified arcade balance, not a ballistic or armour-penetration simulator. Vehicle values are illustrative and are not intended as engineering specifications.</p>
+ </div><button id="historyBack">Return</button></section>
+<section id="tutorial" class="screen"><div class="eyebrow">Field manual</div><h2>Controls & tactics</h2><div class="panel wide copy">
+ <p><b>Desktop:</b> WASD / arrows drive; mouse aims the turret; left-click or Space fires the main gun; right-click or F fires the machine gun. P pauses.</p>
+ <p><b>Touch:</b> Left virtual stick drives. FIRE and MG buttons are on the right. Drag on the battlefield to aim.</p>
+ <p><b>Gamepad:</b> Left stick drives, right stick aims, RT / A fires, LT / B uses the MG.</p>
+ <p>Keep moving, use terrain as cover, and aim for side/rear angles for a damage bonus. Main guns reload slowly; the machine gun is useful against light targets. Complete the objective to earn credits.</p>
+ <p class="small mobilehint">For best touch control, rotate your phone to landscape.</p></div><button id="tutorialBack" class="primary">UNDERSTOOD</button></section>
+<section id="pause" class="screen"><div class="eyebrow">Combat halted</div><h2>Mission paused</h2><div class="menu"><button class="primary" id="resume">RESUME</button><button id="restart">RESTART OPERATION</button><button id="quit">RETURN TO HQ</button></div></section>
+<section id="results" class="screen"><div class="eyebrow">After-action report</div><h2 id="resultTitle">Mission complete</h2><div id="resultStats" class="panel wide"></div><div class="menu"><button class="primary" id="continue">NEXT OPERATION</button><button id="resultMenu">HEADQUARTERS</button></div></section>
+<div id="hud" class="hud"><div class="topbar panel"><div>HULL <div class="meter"><div id="hp" class="fill"></div></div></div><div id="objective" class="objective">OBJECTIVE</div><div id="score">SCORE 000</div></div><button class="pause" id="pauseBtn">Ⅱ</button><div class="reticle"></div><div id="toast" class="toast"></div><div class="controls"><div id="stick" class="stick"><div id="knob" class="knob"></div></div><div class="firestack"><button id="mg" class="fire mg">MG</button><button id="fire" class="fire">FIRE</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@7.0.0/babylon.js"></script>
+<script>
+"use strict";
+/* IRON FRONT 194X — CONFIG / DATA / ENGINE / ENTITIES / AI / UI / AUDIO / SAVE / MAIN */
+const $=id=>document.getElementById(id);
+const CONFIG={quality:"med",fps:60,volume:.65,muted:false,reducedMotion:false,world:150};
+const VEHICLES=[
+ {id:"sherman",name:"M4 Sherman",role:"Balanced medium tank",hp:130,speed:13,damage:34,reload:1.45,armor:1,color:"#65764c",cost:0},
+ {id:"t34",name:"T-34/76",role:"Fast medium tank",hp:125,speed:15,damage:32,reload:1.35,armor:1.08,color:"#526b43",cost:0},
+ {id:"cromwell",name:"Cromwell",role:"Fast cruiser tank",hp:112,speed:18,damage:29,reload:1.2,armor:.92,color:"#7a8050",cost:260},
+ {id:"firefly",name:"Sherman Firefly",role:"High-impact tank destroyer variant",hp:120,speed:12,damage:52,reload:1.9,armor:1.02,color:"#596b46",cost:520}
+];
+const ENEMIES={
+ pziv:{name:"Panzer IV",hp:95,speed:8,damage:18,armor:.9,color:"#77705b",score:100,range:34},
+ panther:{name:"Panther",hp:150,speed:9,damage:27,armor:1.3,color:"#55564a",score:180,range:42},
+ tiger:{name:"Tiger I",hp:260,speed:6,damage:40,armor:1.8,color:"#46453d",score:400,range:48},
+ half:{name:"Half-track",hp:55,speed:11,damage:10,armor:.55,color:"#777a58",score:45,range:24},
+ atgun:{name:"Anti-tank position",hp:65,speed:0,damage:32,armor:.7,color:"#575b54",score:80,range:52}
+};
+const MISSIONS=[
+ {name:"Desert Patrol",year:"North Africa · 1942",desc:"Sweep the oasis approaches and neutralise hostile armour.",objective:"Destroy all hostile vehicles",terrain:"desert",waves:[["pziv",4],["half",3],["atgun",1]],goal:"all"},
+ {name:"Steppe Thunder",year:"Eastern Front · 1943",desc:"Break through a defended steppe corridor. Keep moving.",objective:"Destroy at least 7 vehicles",terrain:"steppe",waves:[["pziv",5],["panther",2],["half",3]],goal:7},
+ {name:"Bocage Route",year:"Normandy · 1944",desc:"Fight through hedgerows and reach the marked crossroads.",objective:"Reach the green crossroads marker",terrain:"normandy",waves:[["pziv",3],["panther",2],["atgun",3],["half",2]],goal:"marker"},
+ {name:"Tunisia Push",year:"Tunisia · 1943",desc:"A mixed armoured screen blocks the road west.",objective:"Destroy all hostile vehicles",terrain:"desert",waves:[["pziv",4],["panther",3],["atgun",2]],goal:"all"},
+ {name:"Heavy Metal",year:"Late-war Europe · 1944–45",desc:"A heavy tank leads the enemy defensive group.",objective:"Destroy the heavy armour",terrain:"steppe",waves:[["tiger",1],["panther",2],["pziv",3],["atgun",2]],goal:"all"}
+];
+const SAVE={key:"ironfront194x_studio_v2",data:{credits:0,unlocked:[0],vehicle:0,owned:["sherman","t34"],upgrades:{engine:0,armor:0,gun:0,crew:0},scores:{},kills:0,achievements:[]},load(){try{const d=JSON.parse(localStorage.getItem(this.key)||"null");if(d)this.data={...this.data,...d,upgrades:{...this.data.upgrades,...(d.upgrades||{})}}}catch(e){}},write(){try{localStorage.setItem(this.key,JSON.stringify(this.data))}catch(e){}},reset(){localStorage.removeItem(this.key);this.data={credits:0,unlocked:[0],vehicle:0,owned:["sherman","t34"],upgrades:{engine:0,armor:0,gun:0,crew:0},scores:{},kills:0,achievements:[]};this.write()}};
+const AUDIO={ctx:null,master:null,init(){if(this.ctx)return;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();this.master=this.ctx.createGain();this.master.connect(this.ctx.destination);this.sync()}catch(e){}},unlock(){this.init();if(this.ctx?.state==="suspended")this.ctx.resume()},sync(){if(this.master)this.master.gain.value=CONFIG.muted?0:CONFIG.volume},tone(f,d=.12,type="square",v=.07){if(!this.ctx||CONFIG.muted)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,this.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,this.ctx.currentTime+d);o.connect(g);g.connect(this.master);o.start();o.stop(this.ctx.currentTime+d)},shot(){this.tone(72,.3,"sawtooth",.18);this.tone(42,.42,"triangle",.1)},hit(){this.tone(130,.1,"square",.08)},boom(){this.tone(48,.55,"sawtooth",.2)},click(){this.tone(420,.06,"sine",.05)}};
+let engine,scene,camera,canvas,player=null,enemies=[],projectiles=[],particles=[],marker=null,missionIndex=0,gameState="menu",score=0,kills=0,elapsed=0,shake=0,lastTime=0,acc=0;
+const input={keys:{},moveX:0,moveY:0,aimX:0,aimZ:1,fire:false,mg:false,drag:false,joy:false,joyId:null,joyOrigin:null};
+const mat=(name,color,rough=.9)=>{const m=new BABYLON.StandardMaterial(name,scene);m.diffuseColor=BABYLON.Color3.FromHexString(color);m.specularColor=new BABYLON.Color3(.12,.12,.1);m.roughness=rough;return m};
+const v3=(x=0,y=0,z=0)=>new BABYLON.Vector3(x,y,z);
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));if(id)$(id).classList.add("active");$("hud").classList.remove("on")}
+function notify(s){$("toast").textContent=s;if(!CONFIG.reducedMotion){$("toast").animate([{opacity:0,transform:"translate(-50%,-8px)"},{opacity:1,transform:"translate(-50%,0)"},{opacity:0}],{duration:1600})}else $("toast").textContent=s}
+function createScene(){
+ canvas=$("renderCanvas");engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true, antialias:true},false);
+ scene=new BABYLON.Scene(engine);scene.clearColor=new BABYLON.Color4(.48,.57,.59,1);scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.0038;scene.fogColor=new BABYLON.Color3(.48,.55,.53);
+ camera=new BABYLON.ArcRotateCamera("follow", -Math.PI/2,1.08,24,v3(0,0,0),scene);camera.lowerRadiusLimit=15;camera.upperRadiusLimit=32;camera.lowerBetaLimit=.75;camera.upperBetaLimit=1.35;camera.attachControl(canvas,false);camera.inputs.clear();
+ const hemi=new BABYLON.HemisphericLight("sky",v3(0,1,0),scene);hemi.intensity=.82;hemi.groundColor=new BABYLON.Color3(.24,.22,.17);
+ const sun=new BABYLON.DirectionalLight("sun",v3(-.5,-1,.35),scene);sun.position=v3(35,55,-25);sun.intensity=1.5;
+ const ground=BABYLON.MeshBuilder.CreateGround("terrain",{width:CONFIG.world,height:CONFIG.world,subdivisions:2},scene);ground.material=mat("earth","#9b875e");ground.receiveShadows=true;
+ buildScenery("desert");scene.onPointerObservable.add(pi=>{if(pi.type===BABYLON.PointerEventTypes.POINTERDOWN){if(gameState==="playing"&&pi.event.pointerType==="mouse"){input.drag=true;aimFromPointer(pi.event)} }else if(pi.type===BABYLON.PointerEventTypes.POINTERUP)input.drag=false;else if(pi.type===BABYLON.PointerEventTypes.POINTERMOVE&&input.drag)aimFromPointer(pi.event)});
+ return scene;
+}
+function buildScenery(type){
+ const ground=scene.getMeshByName("terrain");ground.material=mat("ground-"+type,type==="desert"?"#a58a5b":type==="normandy"?"#496b43":"#71845a");
+ scene.meshes.filter(m=>m.metadata?.scenery).forEach(m=>m.dispose());
+ const rng=(a,b)=>a+Math.random()*(b-a);
+ for(let i=0;i<95;i++){let x=rng(-68,68),z=rng(-68,68);if(Math.abs(x)<12&&z>0)continue;
+  let mesh;if(type==="normandy"&&i%3!==0){mesh=BABYLON.MeshBuilder.CreateBox("hedge",{width:rng(3,8),height:rng(1.3,2.4),depth:rng(1,2)},scene);mesh.material=mat("hedge"+i,"#314e2c");}
+  else if(i%4===0){mesh=BABYLON.MeshBuilder.CreateCylinder("tree",{height:rng(3,6),diameter:rng(.4,.8),tessellation:7},scene);mesh.material=mat("trunk"+i,"#594532");let crown=BABYLON.MeshBuilder.CreateSphere("canopy",{diameter:rng(2,4),segments:6},scene);crown.position.set(x,rng(3,5),z);crown.material=mat("leaf"+i,type==="desert"?"#777348":"#385536");crown.metadata={scenery:true};}
+  else{mesh=BABYLON.MeshBuilder.CreateBox("rock",{width:rng(1,4),height:rng(.5,2),depth:rng(1,3)},scene);mesh.material=mat("rock"+i,type==="desert"?"#88795d":"#626b50");}
+  mesh.position.set(x,mesh.getBoundingInfo().boundingBox.extendSize.y,z);mesh.rotation.y=rng(0,Math.PI);mesh.metadata={scenery:true};
+ }
+}
+function tankMesh(color,name){
+ const root=new BABYLON.TransformNode(name,scene),bodymat=mat(name+"body",color),trackmat=mat(name+"tracks","#252a27"),dark=mat(name+"dark","#30342f");
+ const hull=BABYLON.MeshBuilder.CreateBox(name+"hull",{width:2.55,height:.9,depth:3.7},scene);hull.parent=root;hull.position.y=.82;hull.material=bodymat;
+ for(const x of [-1.34,1.34]){const tr=BABYLON.MeshBuilder.CreateBox(name+"track",{width:.38,height:.66,depth:3.95},scene);tr.parent=root;tr.position.set(x,.52,0);tr.material=trackmat;
+  for(let n=0;n<5;n++){const wheel=BABYLON.MeshBuilder.CreateCylinder(name+"wheel",{diameter:.52,height:.18,tessellation:12},scene);wheel.parent=root;wheel.rotation.z=Math.PI/2;wheel.position.set(x*1.04,.5,-1.45+n*.72);wheel.material=dark;}}
+ const turret=new BABYLON.TransformNode(name+"turret",scene);turret.parent=root;turret.position.y=1.35;
+ const dome=BABYLON.MeshBuilder.CreateCylinder(name+"turretbody",{height:.65,diameter:1.75,tessellation:8},scene);dome.parent=turret;dome.material=bodymat;
+ const barrel=BABYLON.MeshBuilder.CreateCylinder(name+"barrel",{height:2.7,diameterTop:.16,diameterBottom:.22,tessellation:10},scene);barrel.parent=turret;barrel.rotation.x=Math.PI/2;barrel.position.z=-1.85;barrel.material=dark;
+ const hatch=BABYLON.MeshBuilder.CreateCylinder(name+"hatch",{height:.12,diameter:.55,tessellation:8},scene);hatch.parent=turret;hatch.position.set(.35,.38,.1);hatch.material=dark;
+ root.metadata={turret,barrel};return root;
+}
+class Tank{
+ constructor(data,x,z,isPlayer=false){this.data={...data};this.isPlayer=isPlayer;this.maxHp=data.hp;this.hp=data.hp;this.alive=true;this.reload=0;this.mgcd=0;this.angle=0;this.turretAngle=0;this.mesh=tankMesh(data.color,data.id+Math.random());this.mesh.position.set(x,0,z);this.mesh.rotationQuaternion=null;this.sideBonus=1;}
+ update(dt){
+  if(!this.alive)return;this.reload=Math.max(0,this.reload-dt);this.mgcd=Math.max(0,this.mgcd-dt);
+  if(this.isPlayer){let mx=input.moveX,my=input.moveY;let mag=Math.hypot(mx,my);if(mag>.08){let target=Math.atan2(mx,-my);this.angle=lerpAngle(this.angle,target,Math.min(1,dt*2.7));let sp=this.data.speed*(Math.min(1,mag));this.mesh.position.x+=Math.sin(this.angle)*sp*dt;this.mesh.position.z+=-Math.cos(this.angle)*sp*dt;}
+   this.turretAngle=Math.atan2(input.aimX,-input.aimZ);this.mesh.rotation.y=this.angle;this.mesh.metadata.turret.rotation.y=this.turretAngle-this.angle;
+   this.mesh.position.x=clamp(this.mesh.position.x,-69,69);this.mesh.position.z=clamp(this.mesh.position.z,-69,69);
+  }
+ }
+ fire(isMG=false){if(!this.alive)return null;if(isMG){if(this.mgcd>0)return null;this.mgcd=.11;AUDIO.tone(180+Math.random()*40,.045,"square",.045)}else{if(this.reload>0)return null;this.reload=this.data.reload;AUDIO.shot()}
+ const dir=v3(Math.sin(this.turretAngle),0,-Math.cos(this.turretAngle));const pos=this.mesh.position.add(v3(0,1.45,0)).add(dir.scale(2.2));return {pos:pos.clone(),dir,owner:this,damage:isMG?5:this.data.damage,life:isMG?.7:2.2,speed:isMG?66:48,mg:isMG};}
+ hit(dmg,side=false){if(!this.alive)return;this.hp-=dmg/this.data.armor*(side?1.55:1);AUDIO.hit();burst(this.mesh.position.add(v3(0,1,0)),0xffa34a,7);if(this.hp<=0){this.hp=0;this.alive=false;this.mesh.setEnabled(false);burst(this.mesh.position.add(v3(0,1,0)),0xff6b28,30);AUDIO.boom();}}
+}
+function lerpAngle(a,b,t){let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;return a+d*t}function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function spawnBurst(pos,color,count){for(let i=0;i<count;i++){const m=BABYLON.MeshBuilder.CreateSphere("particle",{diameter:.18+Math.random()*.25,segments:4},scene);m.position=pos.clone();m.material=mat("p"+Math.random(),BABYLON.Color3.FromHexString(color).toHexString());particles.push({mesh:m,vel:v3((Math.random()-.5)*8,Math.random()*7,(Math.random()-.5)*8),life:.5+Math.random()*.7});}}
+function burst(pos,color,count){spawnBurst(pos,"#"+new BABYLON.Color3(color/0x1000000%1,(color>>8&255)/255,(color&255)/255).toHexString().replace("#",""),CONFIG.quality==="low"?Math.ceil(count*.35):count)}
+function aimFromPointer(e){const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;const ray=scene.createPickingRay(x,y,BABYLON.Matrix.Identity(),camera);const hit=scene.pickWithRay(ray,m=>m.name==="terrain");if(hit?.hit&&hit.pickedPoint&&player){const dx=hit.pickedPoint.x-player.mesh.position.x,dz=hit.pickedPoint.z-player.mesh.position.z;input.aimX=dx;input.aimZ=dz;}}
+function spawnMission(id){missionIndex=id;const m=MISSIONS[id];clearBattle();buildScenery(m.terrain);const base=VEHICLES[SAVE.data.vehicle],d={...base};const u=SAVE.data.upgrades;d.speed+=u.engine*1.4;d.armor+=u.armor*.13;d.damage+=u.gun*5;d.reload=Math.max(.7,d.reload-u.crew*.13);player=new Tank(d,0,25,true);
+ enemies=[];m.waves.forEach(([type,n])=>{for(let i=0;i<n;i++){let ed={...ENEMIES[type]};if(id>=3){ed.hp*=1+(id-2)*.12;ed.damage*=1+(id-2)*.1;}let a=Math.random()*Math.PI*2,r=35+Math.random()*25;let e=new Tank(ed,Math.cos(a)*r,-Math.abs(Math.sin(a)*r)-15,false);e.data.turn=.9;enemies.push(e);}});
+ if(m.goal==="marker"){marker=BABYLON.MeshBuilder.CreateCylinder("objective",{diameter:4,height:.3,tessellation:24},scene);marker.position.set(0,.2,-53);marker.material=mat("marker","#43e68c");}
+ score=0;kills=0;elapsed=0;gameState="playing";$("objective").textContent=m.objective;$("hp").style.width="100%";$("hud").classList.add("on");show(null);notify(m.name.toUpperCase());camera.target=player.mesh.position.clone();AUDIO.unlock();}
+function clearBattle(){projectiles.forEach(p=>p.mesh.dispose());projectiles=[];particles.forEach(p=>p.mesh.dispose());particles=[];enemies.forEach(e=>e.mesh.dispose());enemies=[];if(player){player.mesh.dispose();player=null}if(marker){marker.dispose();marker=null}}
+function addProjectile(p){const mesh=BABYLON.MeshBuilder.CreateSphere("shell",{diameter:p.mg?.13:.32,segments:8},scene);mesh.position.copyFrom(p.pos);mesh.material=mat("shellmat"+Math.random(),p.mg?"#ffe36a":"#ff9b37");projectiles.push({...p,mesh});}
+function updateAI(e,dt){if(!e.alive||!player?.alive)return;let dx=player.mesh.position.x-e.mesh.position.x,dz=player.mesh.position.z-e.mesh.position.z,dist=Math.hypot(dx,dz),a=Math.atan2(dx,-dz);e.angle=lerpAngle(e.angle,a,Math.min(1,dt*.8));e.turretAngle=a;e.mesh.rotation.y=e.angle;e.mesh.metadata.turret.rotation.y=a-e.angle;
+ if(e.data.speed>0&&dist>e.data.range*.66){e.mesh.position.x+=Math.sin(e.angle)*e.data.speed*.55*dt;e.mesh.position.z-=Math.cos(e.angle)*e.data.speed*.55*dt;}
+ e.aiTimer=(e.aiTimer||Math.random()*1.5)-dt;if(dist<e.data.range&&e.aiTimer<=0){e.aiTimer=1.8+Math.random()*1.2;let p=e.fire();if(p)addProjectile(p);}
+}
+function updateBattle(dt){if(gameState!=="playing")return;elapsed+=dt;player.update(dt);if(input.fire){let p=player.fire();if(p)addProjectile(p);input.fire=false}if(input.mg){let p=player.fire(true);if(p)addProjectile(p)}
+ enemies.forEach(e=>updateAI(e,dt));
+ for(let i=projectiles.length-1;i>=0;i--){let p=projectiles[i];p.mesh.position.addInPlace(p.dir.scale(p.speed*dt));p.life-=dt;let targets=p.owner===player?enemies:[player];let hit=false;
+  for(const t of targets){if(!t?.alive)continue;if(BABYLON.Vector3.Distance(p.mesh.position,t.mesh.position.add(v3(0,1,0)))<2.2){let ang=Math.atan2(p.mesh.position.x-t.mesh.position.x,-(p.mesh.position.z-t.mesh.position.z));let side=Math.abs(lerpAngle(t.angle,ang,1)-t.angle)>1.05;t.hit(p.damage,side);if(p.owner===player&&!t.alive){kills++;score+=t.data.score||100;SAVE.data.kills++;if(kills===1&&!SAVE.data.achievements.includes("first"))SAVE.data.achievements.push("first")}hit=true;break;}}
+  if(hit||p.life<=0){p.mesh.dispose();projectiles.splice(i,1);}
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;p.mesh.position.addInPlace(p.vel.scale(dt));p.vel.y-=10*dt;p.mesh.scaling.scaleInPlace(.985);if(p.life<=0){p.mesh.dispose();particles.splice(i,1)}}
+ const target=player.mesh.position;camera.target= BABYLON.Vector3.Lerp(camera.target,target,Math.min(1,dt*4));camera.alpha=lerpAngle(camera.alpha,-Math.PI/2,Math.min(1,dt*.4));
+ $("hp").style.width=(player.hp/player.maxHp*100)+"%";$("score").textContent="SCORE "+score;
+ if(!player.alive){finish(false);return}
+ const left=enemies.filter(e=>e.alive).length;let win=left===0;if(MISSIONS[missionIndex].goal===7)win=kills>=7;if(MISSIONS[missionIndex].goal==="marker"&&marker&&BABYLON.Vector3.Distance(player.mesh.position,marker.position)<5)win=true;if(win)finish(true);
+}
+function finish(win){gameState="results";$("hud").classList.remove("on");if(win){let reward=100+score+kills*25;SAVE.data.credits+=reward;if(!SAVE.data.unlocked.includes(missionIndex+1)&&missionIndex<4)SAVE.data.unlocked.push(missionIndex+1);VEHICLES.forEach(t=>{if(SAVE.data.credits>=t.cost&&!SAVE.data.owned.includes(t.id))SAVE.data.owned.push(t.id)});SAVE.data.scores[missionIndex]=Math.max(SAVE.data.scores[missionIndex]||0,score);if(kills>=5&&!SAVE.data.achievements.includes("ace"))SAVE.data.achievements.push("ace");SAVE.write();$("resultTitle").textContent="OPERATION SUCCESS";$("resultStats").innerHTML=`<p>Confirmed eliminations: <b>${kills}</b></p><p>Combat score: <b>${score}</b></p><p>Requisition earned: <b>${reward}</b> credits</p><p>Total requisition: <b>${SAVE.data.credits}</b></p>`;}else{$("resultTitle").textContent="VEHICLE LOST";$("resultStats").innerHTML=`<p>Vehicle disabled. Crew status unknown.</p><p>Eliminations: ${kills} · Score: ${score}</p>`;} $("results").classList.add("active")}
+function populateMissions(){$("missionList").innerHTML="";MISSIONS.forEach((m,i)=>{let b=document.createElement("button");b.className="mission panel"+(SAVE.data.unlocked.includes(i)?"":" locked");b.innerHTML=`<span class="eyebrow">${String(i+1).padStart(2,"0")} / ${m.year}</span><h3>${m.name}</h3><p>${m.desc}</p><p>${m.objective}</p>`;if(SAVE.data.unlocked.includes(i))b.onclick=()=>{AUDIO.click();spawnMission(i)};else b.disabled=true;$("missionList").appendChild(b)})}
+function populateGarage(){let t=VEHICLES[SAVE.data.vehicle];$("tankInfo").innerHTML=`<div class="eyebrow">Selected vehicle</div><h2>${t.name}</h2><p>${t.role}</p><p>Hull ${t.hp} · Mobility ${t.speed} · Main gun ${t.damage} · Reload ${t.reload.toFixed(2)}s</p><p>Credits: <b>${SAVE.data.credits}</b> · Unlocked: ${SAVE.data.owned.length}/${VEHICLES.length}</p>`;$("upgradeList").innerHTML="";const ups=[["engine","Engine tuning",100,"Speed +1.4"],["armor","Additional armour",130,"Protection +0.13"],["gun","Improved ammunition",160,"Damage +5"],["crew","Crew drills",140,"Reload faster"]];ups.forEach(([id,name,cost,desc])=>{let level=SAVE.data.upgrades[id],b=document.createElement("button");b.className="panel";b.innerHTML=`<b>${name}</b><br><span class="small">${desc} · Level ${level}/3 · ${cost} credits</span><br><span class="eyebrow">${level>=3?"MAXIMUM":SAVE.data.credits>=cost?"PURCHASE":"INSUFFICIENT CREDITS"}</span>`;b.disabled=level>=3||SAVE.data.credits<cost;b.onclick=()=>{SAVE.data.credits-=cost;SAVE.data.upgrades[id]++;SAVE.write();populateGarage();AUDIO.click()};$("upgradeList").appendChild(b)})}
+function setVehicle(dir){let i=SAVE.data.vehicle;for(let n=0;n<VEHICLES.length;n++){i=(i+dir+VEHICLES.length)%VEHICLES.length;if(SAVE.data.owned.includes(VEHICLES[i].id))break}SAVE.data.vehicle=i;SAVE.write();populateGarage()}
+function setupInput(){
+ window.addEventListener("keydown",e=>{input.keys[e.code]=true;if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();AUDIO.unlock();if(e.code==="KeyP"&&gameState==="playing")pauseGame()});
+ window.addEventListener("keyup",e=>input.keys[e.code]=false);window.addEventListener("blur",()=>{if(gameState==="playing")pauseGame()});
+ canvas.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&gameState==="playing")aimFromPointer(e);if(input.drag&&e.pointerType!=="mouse")aimFromPointer(e)});
+ const stick=$("stick"),knob=$("knob");stick.addEventListener("pointerdown",e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);input.joy=true;input.joyId=e.pointerId;const r=stick.getBoundingClientRect();input.joyOrigin={x:r.left+r.width/2,y:r.top+r.height/2};AUDIO.unlock()});
+ stick.addEventListener("pointermove",e=>{if(!input.joy||e.pointerId!==input.joyId)return;let dx=e.clientX-input.joyOrigin.x,dy=e.clientY-input.joyOrigin.y,l=Math.hypot(dx,dy),max=42;if(l>max){dx*=max/l;dy*=max/l}input.moveX=dx/max;input.moveY=dy/max;knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`});
+ const end=()=>{input.joy=false;input.moveX=input.moveY=0;knob.style.transform="translate(-50%,-50%)"};stick.addEventListener("pointerup",end);stick.addEventListener("pointercancel",end);
+ const hold=(id,key)=>{const el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();input[key]=true;el.setPointerCapture(e.pointerId);AUDIO.unlock()});["pointerup","pointercancel","lostpointercapture"].forEach(ev=>el.addEventListener(ev,()=>input[key]=false))};hold("fire","fire");hold("mg","mg");
+ window.addEventListener("contextmenu",e=>e.preventDefault());
+}
+function pollInput(){let k=input.keys;let x=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),y=(k.KeyS||k.ArrowDown?1:0)-(k.KeyW||k.ArrowUp?1:0);if(!input.joy){input.moveX=x;input.moveY=y}if(k.Space)input.fire=true;if(k.KeyF)input.mg=true;
+ const pads=navigator.getGamepads?.()||[];for(const p of pads){if(!p)continue;if(!input.joy){input.moveX=Math.abs(p.axes[0])>.12?p.axes[0]:input.moveX;input.moveY=Math.abs(p.axes[1])>.12?p.axes[1]:input.moveY}if(Math.abs(p.axes[2]||0)>.15){input.aimX=p.axes[2];input.aimZ=-(p.axes[3]||0)}if(p.buttons[7]?.pressed||p.buttons[0]?.pressed)input.fire=true;if(p.buttons[6]?.pressed||p.buttons[1]?.pressed)input.mg=true;}}
+function pauseGame(){if(gameState!=="playing")return;gameState="paused";$("pause").classList.add("active");$("hud").classList.remove("on")}
+function loop(now){requestAnimationFrame(loop);let dt=Math.min(.05,(now-lastTime)/1000||0);lastTime=now;acc+=dt;let step=1/CONFIG.fps;if(acc<step)return;dt=acc;acc=0;if(gameState==="playing"){pollInput();updateBattle(dt)}if(scene&&engine)engine.resize();}
+function bindUI(){
+ $("play").onclick=()=>{AUDIO.click();populateMissions();show("missions")};$("missionBack").onclick=()=>show("title");
+ $("garage").onclick=()=>{populateGarage();show("garage")};$("garageBack").onclick=()=>show("title");$("tankPrev").onclick=()=>setVehicle(-1);$("tankNext").onclick=()=>setVehicle(1);
+ $("options").onclick=()=>show("options");$("optionsBack").onclick=()=>show("title");$("history").onclick=()=>show("history");$("historyBack").onclick=()=>show("title");$("tutorial").onclick=()=>show("tutorial");$("tutorialBack").onclick=()=>show("title");
+ $("pauseBtn").onclick=pauseGame;$("resume").onclick=()=>{gameState="playing";show(null);$("hud").classList.add("on")};$("restart").onclick=()=>spawnMission(missionIndex);$("quit").onclick=()=>{clearBattle();gameState="menu";show("title")};
+ $("continue").onclick=()=>{let n=Math.min(4,missionIndex+1);if(SAVE.data.unlocked.includes(n))spawnMission(n);else show("title")};$("resultMenu").onclick=()=>{clearBattle();gameState="menu";show("title")};
+ $("quality").onchange=e=>{CONFIG.quality=e.target.value;engine.setHardwareScalingLevel(e.target.value==="high"?1:e.target.value==="med"?1.35:1.8)};$("fps").onchange=e=>CONFIG.fps=+e.target.value;
+ $("volume").oninput=e=>{CONFIG.volume=+e.target.value;AUDIO.sync()};$("mute").onchange=e=>{CONFIG.muted=e.target.checked;AUDIO.sync()};$("motion").onchange=e=>CONFIG.reducedMotion=e.target.checked;
+ $("fullscreen").onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()};
+ $("reset").onclick=()=>{if(confirm("Reset all campaign progress and upgrades?")){SAVE.reset();populateGarage();notify("SAVE RESET")}};
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&gameState==="playing")pauseGame()});
+}
+function boot(){SAVE.load();try{createScene();setupInput();bindUI();engine.runRenderLoop(()=>{if(scene)scene.render()});window.addEventListener("resize",()=>engine.resize());requestAnimationFrame(loop);window.addEventListener("pointerdown",()=>AUDIO.unlock(),{once:true});}catch(e){$("error").style.display="block";$("error").textContent="Graphics initialisation failed: "+e.message;console.error(e)}}
+boot();
+</script>
+</body></html>
