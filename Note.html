@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Noteora — Expressive Notes & Sketch Workspace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            accent: {
+              DEFAULT: '#6366f1',
+              hover: '#4f46e5',
+              soft: 'rgba(99, 102, 241, 0.14)'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-app: #f8fafc;
+      --bg-sidebar: #f1f5f9;
+      --bg-card: #ffffff;
+      --border-subtle: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+    }
+
+    html.dark {
+      --bg-app: #0f172a;
+      --bg-sidebar: #1e293b;
+      --bg-card: #162032;
+      --border-subtle: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    html.amoled {
+      --bg-app: #000000;
+      --bg-sidebar: #080808;
+      --bg-card: #0d0d0d;
+      --border-subtle: #1f1f1f;
+      --text-main: #ffffff;
+      --text-muted: #888888;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overscroll-behavior: none;
+    }
+
+    .surface-sidebar { background-color: var(--bg-sidebar); border-color: var(--border-subtle); }
+    .surface-card { background-color: var(--bg-card); border-color: var(--border-subtle); }
+    .border-theme { border-color: var(--border-subtle); }
+    .text-muted { color: var(--text-muted); }
+
+    /* Rich Editor Styling */
+    #editor:empty:before {
+      content: attr(data-placeholder);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    #editor h1 { font-size: 1.75rem; font-weight: 700; margin: 0.75rem 0 0.4rem; line-height: 1.25; }
+    #editor h2 { font-size: 1.35rem; font-weight: 600; margin: 0.65rem 0 0.35rem; line-height: 1.3; }
+    #editor ul { list-style-type: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+    #editor ol { list-style-type: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+    #editor blockquote {
+      border-left: 3px solid #6366f1;
+      padding-left: 0.85rem;
+      margin: 0.6rem 0;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    #editor table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.75rem 0;
+      font-size: 0.925rem;
+    }
+    #editor th, #editor td {
+      border: 1px solid var(--border-subtle);
+      padding: 0.5rem 0.65rem;
+      min-width: 70px;
+      text-align: left;
+    }
+    #editor th {
+      background-color: rgba(99, 102, 241, 0.12);
+      font-weight: 600;
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      margin: 0.35rem 0;
+    }
+    .checklist-item input[type="checkbox"] {
+      margin-top: 0.28rem;
+      width: 1.05rem;
+      height: 1.05rem;
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+    .checklist-item.checked .check-text {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+
+    /* Hide scrollbars cleanly on horizontal toolbars */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-dvh w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Top App Bar -->
+  <header class="h-14 border-b border-theme surface-sidebar px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30">
+    <div class="flex items-center gap-2.5">
+      <button id="toggleSidebarBtn" class="p-2 rounded-xl hover:bg-indigo-500/15 transition" title="Toggle Notebooks">
+        <i data-lucide="panel-left" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-sm">
+          N
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-none tracking-tight">Noteora</h1>
+          <span id="saveStatus" class="text-[11px] text-muted">All changes saved</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="flex-1 max-w-md mx-2">
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input id="searchInput" type="text" placeholder="Search notes & tags..."
+          class="w-full pl-9 pr-3 py-1.5 text-sm rounded-xl border border-theme surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+      </div>
+    </div>
+
+    <!-- Theme & Export Actions -->
+    <div class="flex items-center gap-1.5">
+      <button id="themeCycleBtn" class="px-2.5 py-1.5 rounded-xl border border-theme surface-card hover:border-indigo-500/50 text-xs font-medium flex items-center gap-1.5 transition" title="Switch Theme">
+        <i id="themeIcon" data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
+        <span id="themeLabel" class="hidden sm:inline">Dark</span>
+      </button>
+      <button id="exportNoteBtn" class="p-2 rounded-xl border border-theme surface-card hover:border-indigo-500/50 transition" title="Export Current Note (.html)">
+        <i data-lucide="download" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- Sidebar: Notebooks & Pages -->
+    <aside id="sidebar" class="w-72 border-r border-theme surface-sidebar flex flex-col shrink-0 transition-all duration-200 absolute md:static inset-y-0 left-0 z-20 -translate-x-full md:translate-x-0">
+      <!-- Notebooks Tabs -->
+      <div class="p-3 border-b border-theme">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-muted">Notebooks</span>
+          <button id="addNotebookBtn" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium flex items-center gap-1">
+            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> New
+          </button>
+        </div>
+        <div id="notebookList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- New Page Button -->
+      <div class="p-3 flex items-center justify-between border-b border-theme">
+        <span id="currentNotebookTitle" class="text-sm font-semibold truncate">Personal</span>
+        <button id="newNoteBtn" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Page
+        </button>
+      </div>
+
+      <!-- Notes List -->
+      <div id="notesList" class="flex-1 overflow-y-auto p-2.5 space-y-1.5"></div>
+    </aside>
+
+    <!-- Backdrop for mobile drawer -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden"></div>
+
+    <!-- Editor Area -->
+    <main class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- Rich Formatting Ribbon -->
+      <div class="border-b border-theme surface-sidebar px-3 py-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="execCmd('formatBlock', 'H1')" class="tool-btn px-2 py-1 rounded-lg hover:bg-indigo-500/15 text-xs font-bold" title="Heading 1">H1</button>
+        <button onclick="execCmd('formatBlock', 'H2')" class="tool-btn px-2 py-1 rounded-lg hover:bg-indigo-500/15 text-xs font-bold" title="Heading 2">H2</button>
+        <button onclick="execCmd('formatBlock', 'P')" class="tool-btn px-2 py-1 rounded-lg hover:bg-indigo-500/15 text-xs" title="Paragraph">P</button>
+        <div class="w-px h-4 bg-slate-500/30 mx-1"></div>
+
+        <button onclick="execCmd('bold')" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Bold"><i data-lucide="bold" class="w-4 h-4"></i></button>
+        <button onclick="execCmd('italic')" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Italic"><i data-lucide="italic" class="w-4 h-4"></i></button>
+        <button onclick="execCmd('underline')" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Underline"><i data-lucide="underline" class="w-4 h-4"></i></button>
+        <button onclick="highlightSelection()" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15 text-amber-400" title="Highlight"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
+
+        <label class="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer flex items-center" title="Text Color">
+          <i data-lucide="palette" class="w-4 h-4 text-indigo-400"></i>
+          <input type="color" value="#6366f1" onchange="execCmd('foreColor', this.value)" class="w-0 h-0 opacity-0" />
+        </label>
+
+        <div class="w-px h-4 bg-slate-500/30 mx-1"></div>
+
+        <button onclick="execCmd('insertUnorderedList')" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Bulleted List"><i data-lucide="list" class="w-4 h-4"></i></button>
+        <button onclick="execCmd('insertOrderedList')" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+        <button onclick="insertChecklist()" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Interactive Checklist"><i data-lucide="check-square" class="w-4 h-4"></i></button>
+        <button onclick="insertTable()" class="tool-btn p-1.5 rounded-lg hover:bg-indigo-500/15" title="Insert Table"><i data-lucide="table" class="w-4 h-4"></i></button>
+
+        <div class="w-px h-4 bg-slate-500/30 mx-1"></div>
+
+        <button id="openSketchBtn" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition">
+          <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> Sketch Pad
+        </button>
+
+        <div class="ml-auto flex items-center gap-1">
+          <button id="pinNoteBtn" class="p-1.5 rounded-lg hover:bg-indigo-500/15" title="Pin Note">
+            <i data-lucide="pin" class="w-4 h-4"></i>
+          </button>
+          <button id="deleteNoteBtn" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-400" title="Delete Note">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Note Canvas -->
+      <div class="flex-1 overflow-y-auto px-4 sm:px-10 py-6 max-w-4xl w-full mx-auto select-text">
+        <div class="flex items-center gap-2 text-xs text-muted mb-2">
+          <span id="noteMetaDate">Today</span>
+          <span>•</span>
+          <input id="noteTagsInput" type="text" placeholder="Add tags (comma separated)..."
+            class="bg-transparent focus:outline-none text-indigo-400 placeholder:text-slate-500 flex-1" />
+        </div>
+
+        <input id="noteTitleInput" type="text" placeholder="Untitled Page"
+          class="w-full text-2xl sm:text-3xl font-bold bg-transparent focus:outline-none mb-4 tracking-tight" />
+
+        <div id="editor" contenteditable="true"
+          data-placeholder="Start typing, paste tables, add checklists, or open the Sketch Pad..."
+          class="min-h-[55vh] text-base leading-relaxed focus:outline-none pb-24">
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Samsung Notes-Style Sketch Modal -->
+  <div id="sketchModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
+    <div class="surface-card border border-theme rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col">
+      <div class="px-4 py-3 border-b border-theme flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="pen-tool" class="w-4 h-4 text-indigo-400"></i>
+          <span class="font-semibold text-sm">Handwriting & Sketch Canvas</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="penColor" type="color" value="#6366f1" class="w-7 h-7 rounded cursor-pointer bg-transparent" title="Pen Color" />
+          <select id="penSize" class="text-xs rounded-lg border border-theme surface-sidebar px-2 py-1">
+            <option value="2">Fine (2px)</option>
+            <option value="4" selected>Medium (4px)</option>
+            <option value="8">Marker (8px)</option>
+            <option value="18">Highlighter (18px)</option>
+          </select>
+          <button id="clearCanvasBtn" class="px-2.5 py-1 rounded-lg text-xs border border-theme hover:bg-rose-500/15 text-rose-400">Clear</button>
+        </div>
+      </div>
+
+      <div class="bg-white relative touch-none">
+        <canvas id="sketchCanvas" width="700" height="380" class="w-full h-72 sm:h-80 block cursor-crosshair"></canvas>
+      </div>
+
+      <div class="px-4 py-3 border-t border-theme flex justify-end gap-2">
+        <button id="closeSketchBtn" class="px-4 py-1.5 rounded-xl border border-theme text-xs font-medium">Cancel</button>
+        <button id="insertSketchBtn" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Insert into Note</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- State & Storage ---
+    const STORAGE_KEY = 'noteora_workspace_v1';
+    const THEMES = ['dark', 'amoled', 'light'];
+    let currentThemeIdx = 0;
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      notebooks: ['Personal', 'Work & Ideas', 'Quick Tasks'],
+      activeNotebook: 'Personal',
+      activeNoteId: 'welcome-note',
+      notes: [
+        {
+          id: 'welcome-note',
+          notebook: 'Personal',
+          title: 'Welcome to Noteora ✨',
+          tags: 'getting-started, guide',
+          pinned: true,
+          updatedAt: new Date().toLocaleString(),
+          content: `
+            <p><strong>Noteora</strong> blends structured OneNote notebooks with fast Samsung Notes-style sketching and Material 3 aesthetics.</p>
+            <h2>Key Features Ready to Use</h2>
+            <ul>
+              <li><strong>Multi-Theme Support:</strong> Switch between Dark, AMOLED Pitch Black, and Light modes in the top bar.</li>
+              <li><strong>Rich Formatting & Tables:</strong> Add headings, highlights, tables, and interactive checklists.</li>
+              <li><strong>Inline Sketch Pad:</strong> Tap <em>Sketch Pad</em> in the toolbar to draw diagrams and embed them directly in your note.</li>
+            </ul>
+            <div class="checklist-item"><input type="checkbox" onchange="toggleCheck(this)"><span class="check-text">Try checking off this interactive task</span></div>
+            <div class="checklist-item"><input type="checkbox" onchange="toggleCheck(this)"><span class="check-text">Create a new notebook or export a page as HTML</span></div>
+          `
+        }
+      ]
+    };
+
+    const saveState = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const status = document.getElementById('saveStatus');
+      status.textContent = 'Saved just now';
+    };
+
+    // --- DOM Elements ---
+    const sidebar = document.getElementById('sidebar');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    const notebookList = document.getElementById('notebookList');
+    const notesList = document.getElementById('notesList');
+    const currentNotebookTitle = document.getElementById('currentNotebookTitle');
+    const noteTitleInput = document.getElementById('noteTitleInput');
+    const noteTagsInput = document.getElementById('noteTagsInput');
+    const noteMetaDate = document.getElementById('noteMetaDate');
+    const editor = document.getElementById('editor');
+    const searchInput = document.getElementById('searchInput');
+
+    // --- Sidebar Toggle (Mobile) ---
+    function toggleSidebar(forceClose = false) {
+      const isOpen = !sidebar.classList.contains('-translate-x-full');
+      if (forceClose || isOpen) {
+        sidebar.classList.add('-translate-x-full');
+        sidebarBackdrop.classList.add('hidden');
+      } else {
+        sidebar.classList.remove('-translate-x-full');
+        sidebarBackdrop.classList.remove('hidden');
+      }
+    }
+    document.getElementById('toggleSidebarBtn').onclick = () => toggleSidebar();
+    sidebarBackdrop.onclick = () => toggleSidebar(true);
+
+    // --- Theme Cycling (Dark -> AMOLED -> Light) ---
+    document.getElementById('themeCycleBtn').onclick = () => {
+      currentThemeIdx = (currentThemeIdx + 1) % THEMES.length;
+      const mode = THEMES[currentThemeIdx];
+      document.documentElement.classList.remove('dark', 'amoled');
+      if (mode === 'dark') document.documentElement.classList.add('dark');
+      if (mode === 'amoled') document.documentElement.classList.add('dark', 'amoled');
+
+      const labelMap = { dark: 'Dark', amoled: 'AMOLED', light: 'Light' };
+      const iconMap = { dark: 'moon', amoled: 'sparkles', light: 'sun' };
+      document.getElementById('themeLabel').textContent = labelMap[mode];
+      document.getElementById('themeIcon').setAttribute('data-lucide', iconMap[mode]);
+      lucide.createIcons();
+    };
+
+    // --- Render Notebooks & Notes ---
+    function renderNotebooks() {
+      notebookList.innerHTML = '';
+      state.notebooks.forEach(nb => {
+        const active = nb === state.activeNotebook;
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+          active ? 'bg-indigo-600 text-white shadow-sm' : 'surface-card border border-theme hover:border-indigo-500/40'
+        }`;
+        btn.textContent = nb;
+        btn.onclick = () => {
+          state.activeNotebook = nb;
+          const firstInNb = state.notes.find(n => n.notebook === nb);
+          if (firstInNb) state.activeNoteId = firstInNb.id;
+          saveState();
+          renderAll();
+        };
+        notebookList.appendChild(btn);
+      });
+      currentNotebookTitle.textContent = state.activeNotebook;
+    }
+
+    function renderNotesList() {
+      const query = searchInput.value.toLowerCase().trim();
+      notesList.innerHTML = '';
+
+      let filtered = state.notes.filter(n => {
+        if (query) {
+          return (
+            n.title.toLowerCase().includes(query) ||
+            n.tags.toLowerCase().includes(query) ||
+            n.content.toLowerCase().includes(query)
+          );
+        }
+        return n.notebook === state.activeNotebook;
+      });
+
+      // Sort pinned first
+      filtered.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+      if (!filtered.length) {
+        notesList.innerHTML = `<p class="text-xs text-muted text-center py-8">No pages here yet. Tap <strong>+ New Page</strong>.</p>`;
+        return;
+      }
+
+      filtered.forEach(note => {
+        const isActive = note.id === state.activeNoteId;
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-xl border cursor-pointer transition ${
+          isActive
+            ? 'border-indigo-500 bg-indigo-500/10'
+            : 'border-theme surface-card hover:border-indigo-500/40'
+        }`;
+        const plainPreview = note.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 65);
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <h3 class="font-semibold text-sm truncate">${note.title || 'Untitled Page'}</h3>
+            ${note.pinned ? '<i data-lucide="pin" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>' : ''}
+          </div>
+          <p class="text-xs text-muted truncate mt-1">${plainPreview || 'Empty page...'}</p>
+          <span class="text-[10px] text-muted block mt-1.5">${note.updatedAt}</span>
+        `;
+        card.onclick = () => {
+          state.activeNoteId = note.id;
+          saveState();
+          renderAll();
+          if (window.innerWidth < 768) toggleSidebar(true);
+        };
+        notesList.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    function loadActiveNote() {
+      const note = state.notes.find(n => n.id === state.activeNoteId);
+      if (!note) {
+        noteTitleInput.value = '';
+        noteTagsInput.value = '';
+        editor.innerHTML = '';
+        return;
+      }
+      noteTitleInput.value = note.title;
+      noteTagsInput.value = note.tags || '';
+      noteMetaDate.textContent = `Updated ${note.updatedAt}`;
+      editor.innerHTML = note.content;
+
+      const pinBtn = document.getElementById('pinNoteBtn');
+      pinBtn.classList.toggle('text-indigo-400', !!note.pinned);
+    }
+
+    function renderAll() {
+      renderNotebooks();
+      renderNotesList();
+      loadActiveNote();
+    }
+
+    // --- Live Auto-Save Handlers ---
+    function updateActiveNote(mutator) {
+      const note = state.notes.find(n => n.id === state.activeNoteId);
+      if (!note) return;
+      mutator(note);
+      note.updatedAt = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      noteMetaDate.textContent = `Updated ${note.updatedAt}`;
+      saveState();
+      renderNotesList();
+    }
+
+    noteTitleInput.oninput = () => updateActiveNote(n => { n.title = noteTitleInput.value; });
+    noteTagsInput.oninput = () => updateActiveNote(n => { n.tags = noteTagsInput.value; });
+    editor.oninput = () => updateActiveNote(n => { n.content = editor.innerHTML; });
+    searchInput.oninput = () => renderNotesList();
+
+    // --- Create / Pin / Delete Actions ---
+    document.getElementById('addNotebookBtn').onclick = () => {
+      const name = prompt('New notebook name:');
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (!state.notebooks.includes(clean)) {
+        state.notebooks.push(clean);
+      }
+      state.activeNotebook = clean;
+      saveState();
+      renderAll();
+    };
+
+    document.getElementById('newNoteBtn').onclick = () => {
+      const id = 'note-' + Date.now();
+      const newNote = {
+        id,
+        notebook: state.activeNotebook,
+        title: '',
+        tags: '',
+        pinned: false,
+        updatedAt: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        content: ''
+      };
+      state.notes.unshift(newNote);
+      state.activeNoteId = id;
+      saveState();
+      renderAll();
+      noteTitleInput.focus();
+    };
+
+    document.getElementById('pinNoteBtn').onclick = () => {
+      updateActiveNote(n => { n.pinned = !n.pinned; });
+      loadActiveNote();
+    };
+
+    document.getElementById('deleteNoteBtn').onclick = () => {
+      if (state.notes.length <= 1) {
+        alert('Keep at least one page in Noteora.');
+        return;
+      }
+      state.notes = state.notes.filter(n => n.id !== state.activeNoteId);
+      const fallback = state.notes.find(n => n.notebook === state.activeNotebook) || state.notes[0];
+      state.activeNotebook = fallback.notebook;
+      state.activeNoteId = fallback.id;
+      saveState();
+      renderAll();
+    };
+
+    // --- Rich Text Commands ---
+    function execCmd(command, value = null) {
+      editor.focus();
+      document.execCommand(command, false, value);
+      updateActiveNote(n => { n.content = editor.innerHTML; });
+    }
+
+    function highlightSelection() {
+      execCmd('hiliteColor', 'rgba(250, 204, 21, 0.35)');
+    }
+
+    function insertChecklist() {
+      editor.focus();
+      const itemHtml = `<div class="checklist-item"><input type="checkbox" onchange="toggleCheck(this)"><span class="check-text">Checklist item</span></div><p><br></p>`;
+      document.execCommand('insertHTML', false, itemHtml);
+      updateActiveNote(n => { n.content = editor.innerHTML; });
+    }
+
+    window.toggleCheck = function(checkbox) {
+      const wrapper = checkbox.closest('.checklist-item');
+      if (wrapper) {
+        wrapper.classList.toggle('checked', checkbox.checked);
+        if (checkbox.checked) checkbox.setAttribute('checked', 'checked');
+        else checkbox.removeAttribute('checked');
+        updateActiveNote(n => { n.content = editor.innerHTML; });
+      }
+    };
+
+    function insertTable() {
+      editor.focus();
+      const tableHtml = `
+        <table>
+          <thead><tr><th>Topic</th><th>Details</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Item 1</td><td>Notes here</td><td>In Progress</td></tr>
+            <tr><td>Item 2</td><td>Notes here</td><td>Pending</td></tr>
+          </tbody>
+        </table><p><br></p>`;
+      document.execCommand('insertHTML', false, tableHtml);
+      updateActiveNote(n => { n.content = editor.innerHTML; });
+    }
+
+    // --- Export Current Note ---
+    document.getElementById('exportNoteBtn').onclick = () => {
+      const note = state.notes.find(n => n.id === state.activeNoteId);
+      if (!note) return;
+      const htmlDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${note.title || 'Noteora Export'}</title>
+        <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}</style>
+        </head><body><h1>${note.title || 'Untitled Page'}</h1><p><small>${note.updatedAt}</small></p><hr>${note.content}</body></html>`;
+      const blob = new Blob([htmlDoc], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(note.title || 'noteora-page').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
+      a.click();
+    };
+
+    // --- Sketch Pad Canvas ---
+    const sketchModal = document.getElementById('sketchModal');
+    const canvas = document.getElementById('sketchCanvas');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+
+    document.getElementById('openSketchBtn').onclick = () => {
+      sketchModal.classList.remove('hidden');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    };
+    document.getElementById('closeSketchBtn').onclick = () => sketchModal.classList.add('hidden');
+    document.getElementById('clearCanvasBtn').onclick = () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    };
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function startDraw(e) {
+      drawing = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      const size = Number(document.getElementById('penSize').value);
+      ctx.strokeStyle = document.getElementById('penColor').value;
+      ctx.globalAlpha = size === 18 ? 0.35 : 1.0;
+      ctx.lineWidth = size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+    }
+
+    function endDraw() { drawing = false; }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    canvas.addEventListener('touchend', endDraw);
+
+    document.getElementById('insertSketchBtn').onclick = () => {
+      const dataUrl = canvas.toDataURL('image/png');
+      sketchModal.classList.add('hidden');
+      editor.focus();
+      document.execCommand('insertHTML', false, `<img src="${dataUrl}" alt="Sketch" class="rounded-xl border border-theme my-3 max-w-full shadow-sm" /><p><br></p>`);
+      updateActiveNote(n => { n.content = editor.innerHTML; });
+    };
+
+    // Initialize App
+    renderAll();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
