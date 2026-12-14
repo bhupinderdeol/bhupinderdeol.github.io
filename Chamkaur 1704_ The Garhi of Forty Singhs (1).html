@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chamkaur 1704: The Garhi of Forty Singhs</title>
+<meta name="claude:search" content="A mobile-friendly historical defense game about the 1704 Battle of Chamkaur. Play seven chapters from Anandpur to the Gurmata, upgrade your defenders, and read a sourced archive with evidence labels. Resembles a tower-defense arcade game.">
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:#050811;color:#f8fafc;font-family:system-ui,sans-serif;overflow:hidden}
+#app{position:relative;max-width:520px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#0b1120;padding-top:env(safe-area-inset-top,0)}
+#vp{position:relative;flex:72;min-height:0;touch-action:none}canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;top:6px;left:6px;right:6px;display:flex;gap:5px;flex-wrap:wrap;font-size:11px;font-weight:700;pointer-events:none}
+#hud span{background:#020617d9;border:1px solid #f59e0b99;border-radius:99px;padding:2px 8px}
+#pz{position:absolute;top:6px;right:6px;pointer-events:auto;background:#f59e0b;border:0;border-radius:8px;font-weight:900;padding:3px 9px}
+#toast{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:#020617e6;border:1px solid #fbbf24;color:#fde68a;border-radius:99px;padding:3px 12px;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none}
+#deck{flex:28;min-height:0;display:flex;align-items:center;justify-content:space-between;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0));border-top:2px solid #d97706;background:#0f172a;touch-action:none}
+#pad{position:relative;width:min(136px,20vh);aspect-ratio:1;border-radius:50%;border:3px solid #f59e0b;background:radial-gradient(#070b14,#1e3a8a);touch-action:none}
+#puck{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fef3c7,#d97706 60%,#78350f);pointer-events:none}
+.b{border:2px solid #fde68a;border-radius:16px;background:linear-gradient(#f59e0b,#b45309);color:#111;font-weight:900;font-size:10px;width:64px;height:64px;position:relative;overflow:hidden}
+.b.n{background:linear-gradient(#1d4ed8,#1e3a8a);border-color:#93c5fd;color:#fff}.b:disabled{filter:grayscale(1) brightness(.6)}
+.b i{position:absolute;left:0;right:0;bottom:0;background:#020617bf;height:0}
+#ov{position:absolute;inset:0;background:#020617f2;overflow-y:auto;padding:14px;display:none;z-index:9}
+h1{font-family:Georgia,serif;color:#fcd34d;margin:4px 0;font-size:26px;text-align:center}h2{color:#fcd34d;font-family:Georgia,serif;margin:6px 0}
+.sub{text-align:center;color:#93c5fd;font-size:12px;letter-spacing:2px}
+.row{display:block;width:100%;text-align:left;margin:5px 0;padding:9px;border-radius:12px;background:#0f172a;border:1px solid #334155;color:#fff;font-size:13px}
+.row.sel{border-color:#fbbf24;background:#78350f55}.row[disabled]{opacity:.4}
+.go{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:2px solid #fde68a;background:linear-gradient(#f59e0b,#b45309);font-weight:900;font-size:15px;color:#111}
+.go.o{background:#0f172a;color:#fde68a;border-color:#92400e;font-size:13px;padding:9px}
+.tg{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10px;font-weight:800}
+.C{background:#10b98133;color:#6ee7b7}.D{background:#f59e0b33;color:#fcd34d}.T{background:#3b82f633;color:#93c5fd}
+p{font-size:13px;line-height:1.5;color:#e2e8f0}.tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:6px}.tabs button{white-space:nowrap;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#cbd5e1;padding:5px 9px;font-weight:700}.tabs .on{background:#f59e0b;color:#111}
+</style></head><body>
+<div id="app">
+ <div id="vp"><canvas id="c"></canvas>
+  <div id="hud"><span id="h1"></span><span id="h2"></span><span id="h3"></span><span id="h4"></span></div>
+  <button id="pz" onclick="pauseG()">❚❚</button><div id="toast"></div></div>
+ <div id="deck">
+  <div id="pad"><div id="puck"></div></div>
+  <div style="display:flex;gap:8px">
+   <button class="b" id="bv">🏹<br>VOLLEY<i id="cv"></i></button>
+   <button class="b n" id="bj">⚔️<br>JATHA<i id="cj"></i></button>
+   <button class="b" id="br" style="width:56px">☬<br>JAIKARA<i id="cr"></i></button>
+  </div></div>
+ <div id="ov"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d');let W=480,H=640;
+function rs(){const r=$('vp').getBoundingClientRect();if(!r.width)return;H=Math.round(W*r.height/r.width);cv.width=W*2;cv.height=H*2;x.setTransform(2,0,0,2,0,0)}
+new ResizeObserver(rs).observe($('vp'));rs();
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),GY=()=>H*.34;
+// ---- save & upgrades
+let S={pts:0,done:0,up:[0,0,0,0]};try{Object.assign(S,JSON.parse(localStorage.getItem('ck1704')||'{}'))}catch(e){}
+const sv=()=>{try{localStorage.setItem('ck1704',JSON.stringify(S))}catch(e){}};
+const UP=[['Arrow Craft','+20% arrow damage'],['Quivers','+20 arrows per level'],['Mud Walls','+20% wall strength'],['Jatha Drill','+1.5s Jatha time']];
+// ---- chapters (tag: C confirmed, T traditional, D disputed)
+const CH=[
+{n:'Anandpur Siege & Broken Oaths',d:'May–Dec 1704',tag:'C',waves:3,cnt:6,sp:1,arc:.08,lad:.15,boss:'',ammo:110,fx:'',
+ t:'Hold the evacuation perimeter. Months of blockade ended with assurances of safe passage that were then broken.',s:'You held the perimeter while the column left Anandpur Sahib.'},
+{n:'The Night Crossing of the Sarsa',d:'Dec 1704',tag:'C',waves:3,cnt:7,sp:1.1,arc:.12,lad:.1,boss:'',ammo:100,fx:'river',
+ t:'Attackers press from the flooded river. The crossing separated the family: Mata Gujri Ji and the younger Sahibzade went toward Sirhind.',s:'The crossing was shielded, but the family was separated at the Sarsa.'},
+{n:'Fortifying the Kachi Garhi',d:'Dec 1704 (some say 1705)',tag:'C',waves:3,cnt:8,sp:1,arc:.15,lad:.2,boss:'',ammo:110,fx:'',
+ t:'About forty Sikhs hold the elevated mud-brick haveli of Chaudhry Budhi Chand against imperial and hill forces.',s:'The elevated walls stopped the first encirclement.'},
+{n:'The Gate Assault & Nahar Khan',d:'Day 1 at Chamkaur',tag:'C',waves:4,cnt:8,sp:1.05,arc:.18,lad:.3,boss:'NAHAR KHAN',ammo:100,fx:'',
+ t:'The Zafarnama records an officer, Nahar Khan, struck down by an arrow as the wall was attacked. Beat the final officer.',s:'Disciplined volleys broke the assault on the gate.'},
+{n:'Sortie of Sahibzada Ajit Singh Ji',d:'Chamkaur, age about 18',tag:'C',waves:3,cnt:9,sp:1.1,arc:.2,lad:.15,boss:'',ammo:50,fx:'',
+ t:'Arrows are low. Use the five-Singh Jatha often and move it with the pad. The Sahibzada led the first sortie and attained shaheedi.',s:'Five-Singh sorties carried the defence when arrows ran short.'},
+{n:'Sortie of Jujhar Singh Ji & Panj Pyare',d:'Chamkaur, age about 14',tag:'C',waves:4,cnt:9,sp:1.15,arc:.22,lad:.15,boss:'COMMANDER',ammo:40,fx:'',
+ t:'Sahibzada Jujhar Singh Ji and three of the original Panj Pyare fell at Chamkaur. This is a separate event from Sirhind.',s:'The second sortie held the walls until nightfall.'},
+{n:'Gurmata & Departure by Night',d:'Night at Chamkaur',tag:'T',waves:4,cnt:10,sp:1.2,arc:.25,lad:.1,boss:'',ammo:60,fx:'night',
+ t:'The surviving Khalsa passed a Gurmata asking the Guru to leave. Details like Bhai Sangat Singh Ji wearing the kalgi are traditional accounts. Light is limited.',s:'The Guru departed toward Machhiwara and Malwa. The Zafarnama followed from Dina.'}];
+const TG={C:'CONFIRMED / WELL ATTESTED',D:'DISPUTED / UNCERTAIN',T:'TRADITIONAL ACCOUNT'};
+// ---- codex
+const CX=[
+['Summary','C','Chamkaur was fought in December 1704 (some chronologies say 1705). About forty Sikhs led by Guru Gobind Singh Ji held Chaudhry Budhi Chand\'s elevated mud-brick haveli against forces from Sirhind and Lahore plus hill chiefs. The Zafarnama says forty men faced a vast host. Exact enemy numbers are not known, so this game uses gameplay numbers only.'],
+['Anandpur & Sarsa','C','A prolonged blockade of Anandpur Sahib ended with assurances of safe passage that were broken. At the flooded Sarsa the family was separated. Later stories about the bullock convoy and the Majha Sikhs\' disclaimer are traditional accounts.'],
+['The Sahibzade','C','Ajit Singh Ji (about 18) and Jujhar Singh Ji (about 14) fell fighting at Chamkaur. Zorawar Singh Ji (about 9) and Fateh Singh Ji (about 6 or 7) were executed days later at Sirhind, where Mata Gujri Ji also passed away. These are separate events.'],
+['Panj Pyare & Gurmata','T','Three of the original Panj Pyare, Bhai Himmat Singh, Bhai Mohkam Singh and Bhai Sahib Singh, fell at Chamkaur. The surviving Khalsa\'s collective decision for the Guru to leave is widely held. Bhai Sangat Singh Ji wearing the kalgi, and help from Nabi Khan and Ghani Khan at Machhiwara, come from Sikh tradition.'],
+['Zafarnama','C','A Persian verse letter from Guru Gobind Singh Ji to Aurangzeb, written after Chamkaur from Malwa. It condemns broken oaths and defends resistance when other means fail. It is the key first-hand source. No quotations are given here to avoid inexact wording.'],
+['1704 or 1705?','D','Scholars differ because of Bikrami year conversion and how Mughal records are read. J.S. Grewal and others support December 1704, while the Encyclopaedia of Sikhism and traditional dating often give 1705. This game says "Dec 1704 (some say 1705)" and takes no side beyond that.'],
+['Today','C','Gurdwara Garhi Sahib and Gurdwara Qatalgarh Sahib at Chamkaur Sahib (Rupnagar district, Punjab) mark the haveli and the battlefield. Pilgrims gather every December for the Shaheedi Jor Mela.'],
+['Sources','C','Zafarnama; Sainapati, Sri Gur Sobha; Ahkam-i-Alamgiri; Bhatt Vahis; Harbans Singh (ed.), Encyclopaedia of Sikhism; J.S. Grewal, The Sikhs of the Punjab; Khushwant Singh, A History of the Sikhs. Gameplay is a dramatisation, with no invented dialogue or casualty counts.']];
+// ---- audio
+let ac,mute=false;function snd(f,d,t,v,e){if(mute)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=t||'sine';o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(e||40,n+d);g.gain.setValueAtTime(v||.1,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(n+d)}catch(_){}}
+// ---- state
+let G={m:'menu',ci:S.done>=CH.length?CH.length-1:S.done},E=[],A=[],P=[],F=[],ci=0,sel=0;
+function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity=0,1400)}
+function ov(h){const o=$('ov');o.innerHTML=h;o.style.display=h?'block':'none';o.scrollTop=0}
+// ---- menu
+function menu(){G.m='menu';ci=Math.min(sel,S.done,CH.length-1);
+ ov(`<h1>CHAMKAUR 1704</h1><div class="sub">THE GARHI OF FORTY SINGHS</div>
+ <p style="text-align:center;margin:4px 0">ਚਮਕੌਰ ਦੀ ਗੜ੍ਹੀ • Khalsa points: <b style="color:#fcd34d">${S.pts}</b></p>
+ ${CH.map((c,i)=>`<button class="row ${i==ci?'sel':''}" ${i>S.done?'disabled':''} onclick="sel=${i};menu()"><b>${i+1}. ${c.n}</b>${i<S.done?' ✓':''}<br><small style="color:#94a3b8">${i>S.done?'Locked':c.d}</small></button>`).join('')}
+ <p><span class="tg ${CH[ci].tag}">${TG[CH[ci].tag]}</span><br>${CH[ci].t}</p>
+ <button class="go" onclick="start(${ci})">DEPLOY ▶</button>
+ <button class="go o" onclick="upg()">⚒ UPGRADES</button><button class="go o" onclick="cdx(0)">📖 HISTORICAL ARCHIVE</button>`)}
+function upg(){ov(`<h2>Upgrades</h2><p>Khalsa points: <b style="color:#fcd34d">${S.pts}</b></p>`+UP.map((u,i)=>{const c=10*(S.up[i]+1);return`<button class="row" ${S.up[i]>=5||S.pts<c?'disabled':''} onclick="buy(${i})"><b>${u[0]}</b> Lv ${S.up[i]}/5<br><small>${u[1]} • cost ${S.up[i]>=5?'MAX':c}</small></button>`}).join('')+`<button class="go o" onclick="menu()">◀ BACK</button>`)}
+function buy(i){const c=10*(S.up[i]+1);if(S.pts>=c&&S.up[i]<5){S.pts-=c;S.up[i]++;sv();snd(300,.15,'triangle')}upg()}
+function cdx(i){ov(`<h2>Historical Archive</h2><div class="tabs">${CX.map((c,j)=>`<button class="${j==i?'on':''}" onclick="cdx(${j})">${c[0]}</button>`).join('')}</div><span class="tg ${CX[i][1]}">${TG[CX[i][1]]}</span><p>${CX[i][2]}</p><button class="go o" onclick="${G.m=='paused'?'pauseUI()':'menu()'}">◀ RETURN</button>`)}
+// ---- game
+function start(i){ci=i;const c=CH[i];G={m:'play',ci:i,wall:100*(1+.2*S.up[2]),mw:100*(1+.2*S.up[2]),ar:c.ammo+20*S.up[1],w:0,left:0,sp:1,vc:0,jc:0,rc:0,jat:0,jx:W/2,jy:H*.5,aim:Math.PI/2,earn:0,hold:false,sk:0,en:0,t:0};
+ E=[];A=[];P=[];F=[];ov('');wave()}
+function wave(){G.w++;G.left=Math.round((CH[ci].cnt+G.w*3));G.sp=.5;toast(`WAVE ${G.w} OF ${CH[ci].waves}`);snd(120,.4,'sine',.2)}
+function spawn(){const c=CH[ci];let sx,sy,r=Math.random();if(c.fx=='river'||r<.55){sx=40+Math.random()*(W-80);sy=H+16}else if(r<.78){sx=-16;sy=H*(.45+Math.random()*.45)}else{sx=W+16;sy=H*(.45+Math.random()*.45)}
+ const last=G.left==1&&G.w==c.waves&&c.boss,q=Math.random();let k=last?'boss':q<c.arc?'arc':q<c.arc+c.lad?'lad':'inf';
+ const hp={boss:260,arc:40,lad:90,inf:55}[k];E.push({x:sx,y:sy,k,hp,m:hp,sp:(k=='boss'?46:k=='lad'?40:54+Math.random()*14)*c.sp,at:1,fl:0})}
+function volley(){if(G.m!='play'||G.vc>0)return;if(G.ar<=0){toast('QUIVERS EMPTY — USE JATHA OR JAIKARA');return}
+ const n=Math.min(5,G.ar);G.ar-=n;G.vc=.4;snd(420,.1,'triangle',.06,130);
+ for(let i=0;i<n;i++){const a=G.aim+(i-(n-1)/2)*.11;A.push({x:W/2+Math.cos(a)*28,y:GY()+Math.sin(a)*28,vx:Math.cos(a)*540,vy:Math.sin(a)*540,a})}}
+function jatha(){if(G.m!='play'||G.jc>0||G.jat>0)return;G.jc=11;G.jat=6+1.5*S.up[3];G.jx=W/2;G.jy=H*.5;snd(140,.35,'sine',.2);toast('FIVE-SINGH JATHA!')}
+function rally(){if(G.m!='play'||G.rc>0)return;G.rc=14;G.ar+=25;G.wall=Math.min(G.mw,G.wall+10);snd(150,.2,'sine',.15);snd(290,.4,'sawtooth',.06,200);pf(W/2,GY(),'#fbbf24',16);toast('BOLE SO NIHAL! +25 ARROWS')}
+function pf(px,py,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=30+Math.random()*90;F.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.35,c})}}
+function kill(e){const p=e.k=='boss'?15:e.k=='arc'?2:1;G.earn+=p;G.en++;pf(e.x,e.y,'#fbbf24',8);if(e.k=='boss')snd(130,.4,'sine',.2)}
+function dmgWall(d){G.wall=Math.max(0,G.wall-d);G.sk=.15;snd(170,.2,'sine',.1);if(G.wall<=0)endG(false)}
+function upd(dt){mist();if(G.m!='play')return;G.t+=dt;G.vc=Math.max(0,G.vc-dt);G.jc=Math.max(0,G.jc-dt);G.rc=Math.max(0,G.rc-dt);G.sk=Math.max(0,G.sk-dt);
+ if(G.hold)volley();
+ if(G.jat>0){G.jat-=dt;G.jx=cl(G.jx+pad.x*210*dt,30,W-30);G.jy=cl(G.jy+pad.y*210*dt,H*.42,H-30);if(G.jat<=0)toast('JATHA RETURNED')}
+ if(G.left>0){G.sp-=dt;if(G.sp<=0){spawn();G.left--;G.sp=Math.max(.6,1.35-G.w*.12)}}
+ else if(!E.length){if(G.w<CH[ci].waves)wave();else{endG(true);return}}
+ for(let i=A.length-1;i>=0;i--){const a=A[i];a.x+=a.vx*dt;a.y+=a.vy*dt;let h=false;
+  for(let j=E.length-1;j>=0;j--){const e=E[j];if(Math.hypot(a.x-e.x,a.y-e.y)<15){e.hp-=36*(1+.2*S.up[0]);e.fl=.08;h=true;pf(a.x,a.y,'#fde047',5);if(e.hp<=0){kill(e);E.splice(j,1)}break}}
+  if(h||a.x<-20||a.x>W+20||a.y<-20||a.y>H+20)A.splice(i,1)}
+ const tx=W/2,ty=GY()+16;
+ for(let i=E.length-1;i>=0;i--){const e=E[i];e.fl-=dt;const d=Math.hypot(tx-e.x,ty-e.y),an=Math.atan2(ty-e.y,tx-e.x),stop=e.k=='arc'?190:62;
+  if(CH[ci].fx=='river')e.x+=Math.sin(G.t*2+i)*22*dt;
+  if(d>stop){e.x+=Math.cos(an)*e.sp*dt;e.y+=Math.sin(an)*e.sp*dt}
+  else{e.at-=dt;if(e.at<=0){e.at=e.k=='arc'?2.2:1.25;if(e.k=='arc')P.push({x:e.x,y:e.y,vx:Math.cos(an)*170,vy:Math.sin(an)*170});else dmgWall(e.k=='boss'?9:e.k=='lad'?7:4);if(G.m!='play')return}}
+  if(G.jat>0&&Math.hypot(e.x-G.jx,e.y-G.jy)<38){e.hp-=130*dt;e.fl=.08;if(Math.random()<.1)snd(900,.08,'square',.04,300);if(e.hp<=0){kill(e);E.splice(i,1)}}}
+ for(let i=P.length-1;i>=0;i--){const p=P[i];p.x+=p.vx*dt;p.y+=p.vy*dt;if(Math.hypot(p.x-tx,p.y-ty)<26){dmgWall(3);P.splice(i,1);if(G.m!='play')return}else if(p.x<-20||p.x>W+20||p.y<-20||p.y>H+20)P.splice(i,1)}
+ for(let i=F.length-1;i>=0;i--){const p=F[i];p.x+=p.vx*dt;p.y+=p.vy*dt;if((p.l-=dt)<=0)F.splice(i,1)}
+ hud()}
+function hud(){$('h1').textContent=`🧱 ${Math.ceil(G.wall/G.mw*100)}%`;$('h2').textContent=`🏹 ${G.ar}`;$('h3').textContent=`WAVE ${G.w}/${CH[ci].waves}`;$('h4').textContent=`☬ +${G.earn}`;
+ $('cv').style.height=G.vc/.4*100+'%';$('cj').style.height=G.jat>0?100+'%':G.jc/11*100+'%';$('cr').style.height=G.rc/14*100+'%';$('bv').disabled=G.vc>0;$('bj').disabled=G.jc>0||G.jat>0;$('br').disabled=G.rc>0}
+function endG(win){if(G.m!='play')return;G.m=win?'win':'lose';const c=CH[ci];let bonus=0;
+ if(win){bonus=20;S.pts+=G.earn+bonus;S.done=Math.max(S.done,Math.min(ci+1,CH.length));sv()}else{S.pts+=Math.floor(G.earn/2);sv()}
+ const last=win&&ci==CH.length-1;
+ ov(`<h2>${win?(last?'THE KHALSA ENDURES':'CHAPTER COMPLETE'):'PARAPET BREACHED'}</h2><span class="tg ${c.tag}">${TG[c.tag]}</span>
+ <p>${win?c.s:'The mud-brick walls were overwhelmed. Spend points on upgrades and try again.'}</p>
+ <p>Attackers repelled: <b>${G.en}</b> • Points earned: <b style="color:#fcd34d">${win?G.earn+bonus:Math.floor(G.earn/2)}</b></p>
+ ${win&&!last?`<button class="go" onclick="start(${ci+1})">NEXT CHAPTER ▶</button>`:''}${win?'':`<button class="go" onclick="start(${ci})">RETRY ▶</button>`}
+ <button class="go o" onclick="upg()">⚒ UPGRADES</button><button class="go o" onclick="cdx(${Math.min(ci,7)})">📖 ARCHIVE</button><button class="go o" onclick="sel=Math.min(${ci+(win?1:0)},S.done);menu()">CHAPTER MENU</button>`)}
+function pauseG(){if(G.m=='play'){G.m='paused';pauseUI()}else if(G.m=='paused'){G.m='play';ov('')}}
+function pauseUI(){ov(`<h2>GARHI PAUSED</h2><button class="go" onclick="pauseG()">RESUME</button><button class="go o" onclick="cdx(2)">📖 ARCHIVE</button><button class="go o" onclick="mute=!mute;this.textContent=mute?'🔇 SOUND OFF':'🔊 SOUND ON'">${mute?'🔇 SOUND OFF':'🔊 SOUND ON'}</button><button class="go o" onclick="start(ci)">RESTART</button><button class="go o" onclick="G.m='menu';menu()">CHAPTER MENU</button>`)}
+// ---- mist & render
+let M=[];for(let i=0;i<24;i++)M.push({x:Math.random()*480,y:Math.random()*700,r:20+Math.random()*30,a:.04+Math.random()*.05,v:12+Math.random()*18});
+function mist(){const dt=.016;M.forEach(m=>{m.x+=m.v*dt;if(m.x>W+40)m.x=-40})}
+function draw(){x.save();if(G.sk>0)x.translate((Math.random()-.5)*8,(Math.random()-.5)*8);const hy=H*.16,c=CH[ci]||CH[0],ar=G.m=='play'||G.m=='paused'||G.m=='win'||G.m=='lose';
+ let g=x.createLinearGradient(0,0,0,hy+8);g.addColorStop(0,'#476b8f');g.addColorStop(1,'#dbe6ee');x.fillStyle=g;x.fillRect(0,0,W,hy+8);
+ x.fillStyle='#64748b';x.beginPath();x.moveTo(0,hy);[[65,-18],[145,-8],[235,-24],[340,-10],[430,-20],[W,-6]].forEach(p=>x.lineTo(p[0],hy+p[1]));x.lineTo(W,hy+4);x.lineTo(0,hy+4);x.fill();
+ g=x.createLinearGradient(0,hy,0,H);if(c.fx=='river'){g.addColorStop(0,'#1e3a5f');g.addColorStop(.5,'#2563eb');g.addColorStop(1,'#172554')}else{g.addColorStop(0,'#8d7b5c');g.addColorStop(1,'#78684c')}x.fillStyle=g;x.fillRect(0,hy,W,H-hy);
+ if(c.fx=='river'){x.strokeStyle='#bae6fd55';x.lineWidth=2;for(let y=hy+18;y<H;y+=26){const s=Math.sin(performance.now()*.004+y*.05)*18;x.beginPath();x.moveTo(20+s,y);x.lineTo(W-20+s,y);x.stroke()}}
+ // garhi
+ const gx=W/2,gy=GY();x.save();x.translate(gx,gy);x.fillStyle='#0004';x.beginPath();x.ellipse(0,12,126,74,0,0,6.3);x.fill();
+ x.fillStyle='#9a7144';x.strokeStyle='#451a03';x.lineWidth=2.5;x.beginPath();x.roundRect(-98,-59,196,118,8);x.fill();x.stroke();
+ [[-98,-59],[98,-59],[-98,59],[98,59]].forEach(p=>{x.fillStyle='#8c6239';x.beginPath();x.arc(p[0],p[1],15,0,6.3);x.fill();x.stroke()});
+ x.fillStyle='#6b4927';x.fillRect(-82,-43,164,86);x.fillStyle='#c2996b';x.fillRect(-44,-28,88,48);x.fillStyle='#3e1f0d';x.fillRect(-20,52,40,12);
+ x.strokeStyle='#fef3c7';x.lineWidth=2;x.beginPath();x.moveTo(0,-59);x.lineTo(0,-89);x.stroke();x.fillStyle='#f59e0b';x.beginPath();x.moveTo(0,-89);x.lineTo(24,-82+Math.sin(performance.now()*.008)*3);x.lineTo(0,-75);x.fill();
+ if(ar){const n=Math.max(2,Math.round(G.wall/G.mw*9));[[0,-8,'#f59e0b'],[-22,-4,'#1d4ed8'],[22,-4,'#1d4ed8'],[-68,-32,'#1e3a8a'],[68,-32,'#1e3a8a'],[-68,32,'#f59e0b'],[68,32,'#f59e0b'],[-34,46,'#1d4ed8'],[34,46,'#1d4ed8']].slice(0,n).forEach(p=>{x.fillStyle='#1e3a8a';x.beginPath();x.arc(p[0],p[1]+3,5.5,0,6.3);x.fill();x.fillStyle=p[2];x.beginPath();x.arc(p[0],p[1],4.5,0,6.3);x.fill()})}
+ x.restore();
+ if(G.m=='play'&&G.jat<=0){x.save();x.strokeStyle='#fbbf2480';x.lineWidth=2;x.setLineDash([6,6]);x.beginPath();x.moveTo(gx,gy);x.lineTo(gx+Math.cos(G.aim)*175,gy+Math.sin(G.aim)*175);x.stroke();x.restore()}
+ if(ar){E.forEach(e=>{x.save();x.translate(e.x,e.y);if(e.fl>0)x.filter='brightness(2)';const b=e.k=='boss';x.fillStyle='#0005';x.beginPath();x.ellipse(0,7,10,5,0,0,6.3);x.fill();
+  x.fillStyle=b?'#991b1b':e.k=='arc'?'#1e40af':'#3f6212';x.beginPath();x.arc(0,2,b?10:7,0,6.3);x.fill();x.fillStyle=b?'#fbbf24':'#dc2626';x.beginPath();x.arc(0,-2,b?7:5,0,6.3);x.fill();
+  if(e.k=='lad'){x.strokeStyle='#d97706';x.lineWidth=2;x.strokeRect(-4,-14,8,22)}
+  x.filter='none';if(b){x.fillStyle='#0f172a';x.fillRect(-30,-26,60,11);x.fillStyle='#fde047';x.font='800 8px sans-serif';x.textAlign='center';x.fillText(c.boss,0,-18)}
+  if(e.hp<e.m){x.fillStyle='#000c';x.fillRect(-11,-13,22,3.5);x.fillStyle='#ef4444';x.fillRect(-11,-13,22*cl(e.hp/e.m,0,1),3.5)}x.restore()});
+  P.forEach(p=>{x.fillStyle='#fca5a5';x.fillRect(p.x-2,p.y-2,4,4)});
+  if(G.jat>0){x.save();x.translate(G.jx,G.jy);x.strokeStyle='#fbbf24c0';x.lineWidth=2;x.beginPath();x.arc(0,0,28,0,6.3);x.stroke();[[0,-10],[-12,0],[12,0],[-18,12],[18,12]].forEach((o,i)=>{x.fillStyle='#1e3a8a';x.beginPath();x.arc(o[0],o[1]+3,6,0,6.3);x.fill();x.fillStyle=i?'#2563eb':'#f59e0b';x.beginPath();x.arc(o[0],o[1],5,0,6.3);x.fill()});x.restore()}
+  A.forEach(a=>{x.save();x.translate(a.x,a.y);x.rotate(a.a);x.strokeStyle='#fef08a';x.lineWidth=2.2;x.beginPath();x.moveTo(-10,0);x.lineTo(10,0);x.stroke();x.fillStyle='#38bdf8';x.beginPath();x.moveTo(12,0);x.lineTo(6,-3);x.lineTo(6,3);x.fill();x.restore()});
+  F.forEach(p=>{x.globalAlpha=cl(p.l/.35,0,1);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,2.5,0,6.3);x.fill()});x.globalAlpha=1;
+  if(c.fx=='night'&&G.m=='play'){const r=x.createRadialGradient(gx,gy,60,gx,gy,300);r.addColorStop(0,'#02061700');r.addColorStop(1,'#020617e6');x.fillStyle=r;x.fillRect(0,0,W,H);
+   if(G.jat>0){const j=x.createRadialGradient(G.jx,G.jy,10,G.jx,G.jy,90);j.addColorStop(0,'#fbbf2440');j.addColorStop(1,'#fbbf2400');x.fillStyle=j;x.fillRect(0,0,W,H)}}}
+ M.forEach(m=>{x.fillStyle=`rgba(241,245,249,${m.a})`;x.beginPath();x.arc(m.x,m.y%H,m.r,0,6.3);x.fill()});x.restore()}
+// ---- input
+const pad={x:0,y:0,id:null},pd=$('pad'),pk=$('puck');
+function pm(e){const r=pd.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,mr=r.width/2-18,dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy),k=d>mr?mr/d:1;
+ pk.style.transform=`translate(${dx*k}px,${dy*k}px)`;const n=Math.min(d/mr,1);if(n<.14){pad.x=pad.y=0}else{const an=Math.atan2(dy,dx),a=(n-.14)/.86;pad.x=Math.cos(an)*a;pad.y=Math.sin(an)*a;G.aim=an}}
+pd.addEventListener('pointerdown',e=>{e.preventDefault();pad.id=e.pointerId;try{pd.setPointerCapture(e.pointerId)}catch(_){}pm(e)});
+pd.addEventListener('pointermove',e=>{if(e.pointerId==pad.id)pm(e)});
+const pu=e=>{if(e.pointerId==pad.id){pad.id=null;pad.x=pad.y=0;pk.style.transform=''}};pd.addEventListener('pointerup',pu);pd.addEventListener('pointercancel',pu);
+const bv=$('bv');bv.addEventListener('pointerdown',e=>{e.preventDefault();G.hold=true;volley()});['pointerup','pointercancel','pointerleave'].forEach(t=>bv.addEventListener(t,()=>G.hold=false));
+$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jatha()});$('br').addEventListener('pointerdown',e=>{e.preventDefault();rally()});
+cv.addEventListener('pointerdown',e=>{if(G.m!='play')return;const r=cv.getBoundingClientRect();G.aim=Math.atan2((e.clientY-r.top)/r.height*H-GY(),(e.clientX-r.left)/r.width*W-W/2);volley()});
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();volley()}else if(e.code.startsWith('Shift'))jatha();else if(e.code=='KeyR')rally();else if(e.code=='Escape')pauseG();
+ const k={ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0],ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1]}[e.code];if(k){pad.x=k[0];pad.y=k[1];G.aim=Math.atan2(k[1],k[0])}});
+addEventListener('keyup',e=>{if(/Arrow|Key[ASDW]/.test(e.code))pad.x=pad.y=0});
+let lt=performance.now();(function loop(n){const dt=Math.min((n-lt)/1000,.05);lt=n;upd(dt);draw();requestAnimationFrame(loop)})(lt);
+G.m='menu';sel=Math.min(S.done,CH.length-1);menu();
+</script></body></html>
