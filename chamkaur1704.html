@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>Chamkaur 1704 — The Garhi of Forty Singhs</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;padding:0}
+html,body{height:100%;background:#030712;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+#app{position:relative;max-width:520px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#0b1120;padding-top:env(safe-area-inset-top,0);box-shadow:0 0 80px #000}
+#vp{position:relative;flex:72;min-height:0;touch-action:none;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;top:8px;left:8px;right:48px;display:flex;gap:5px;flex-wrap:wrap;font-size:11px;font-weight:700;pointer-events:none;z-index:5}
+#hud span{background:linear-gradient(180deg,#0f172acc,#020617e6);border:1px solid #f59e0b66;border-radius:99px;padding:3px 9px;box-shadow:0 2px 8px #0006;backdrop-filter:blur(4px)}
+#pz{position:absolute;top:8px;right:8px;z-index:6;background:linear-gradient(180deg,#fbbf24,#d97706);border:0;border-radius:10px;font-weight:900;padding:5px 11px;font-size:13px;color:#111;box-shadow:0 2px 10px #0008}
+#toast{position:absolute;top:52px;left:50%;transform:translateX(-50%);background:#020617f0;border:1px solid #fbbf24;color:#fde68a;border-radius:99px;padding:5px 16px;font-size:12px;font-weight:700;opacity:0;transition:opacity .25s;white-space:nowrap;pointer-events:none;z-index:7;box-shadow:0 4px 20px #000a}
+#skip{position:absolute;bottom:14px;right:12px;background:#020617dd;border:1px solid #f59e0b;color:#fcd34d;border-radius:10px;padding:6px 14px;font-size:12px;font-weight:800;display:none;z-index:6}
+#deck{flex:28;min-height:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0));border-top:3px solid #b45309;background:linear-gradient(180deg,#1e293b,#0f172a);touch-action:none}
+#pad{position:relative;width:min(142px,19vh);aspect-ratio:1;border-radius:50%;border:3px solid #f59e0b;background:radial-gradient(circle at 40% 35%,#1e3a8a,#070b14 70%);touch-action:none;box-shadow:inset 0 0 20px #0008,0 0 0 1px #fbbf2444}
+#puck{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fef3c7,#f59e0b 55%,#78350f);pointer-events:none;box-shadow:0 3px 10px #0008,inset 0 1px 0 #fff6;transition:transform .05s linear}
+.b{border:2px solid #fde68a;border-radius:18px;background:linear-gradient(180deg,#fbbf24,#b45309);color:#111;font-weight:900;font-size:10px;width:66px;height:66px;position:relative;overflow:hidden;box-shadow:0 4px 12px #0006,inset 0 1px 0 #fff4;line-height:1.15}
+.b.n{background:linear-gradient(180deg,#3b82f6,#1e3a8a);border-color:#93c5fd;color:#fff}
+.b:disabled{filter:grayscale(.9) brightness(.55);box-shadow:none}
+.b i{position:absolute;left:0;right:0;bottom:0;background:#020617c0;height:0;transition:height .08s linear}
+#ov{position:absolute;inset:0;background:#020617f5;overflow-y:auto;padding:16px 14px;display:none;z-index:10;backdrop-filter:blur(6px)}
+h1{font-family:Georgia,"Times New Roman",serif;color:#fcd34d;margin:6px 0 2px;font-size:28px;text-align:center;text-shadow:0 2px 12px #000a}
+h2{color:#fcd34d;font-family:Georgia,serif;margin:8px 0 6px;font-size:22px}
+.sub{text-align:center;color:#93c5fd;font-size:12px;letter-spacing:2.5px;font-weight:600}
+.row{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 12px;border-radius:14px;background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid #334155;color:#fff;font-size:13px;transition:border-color .15s,background .15s}
+.row.sel{border-color:#fbbf24;background:linear-gradient(180deg,#78350f66,#451a0366);box-shadow:0 0 0 1px #f59e0b44}
+.row[disabled]{opacity:.38}
+.go{display:block;width:100%;margin:9px 0;padding:13px;border-radius:14px;border:2px solid #fde68a;background:linear-gradient(180deg,#fbbf24,#b45309);font-weight:900;font-size:15px;color:#111;box-shadow:0 4px 14px #0005}
+.go.o{background:linear-gradient(180deg,#1e293b,#0f172a);color:#fde68a;border-color:#92400e;font-size:13px;padding:10px}
+.tg{display:inline-block;border-radius:99px;padding:2px 9px;font-size:10px;font-weight:800;letter-spacing:.3px}
+.C{background:#10b98133;color:#6ee7b7;border:1px solid #10b98155}
+.D{background:#f59e0b33;color:#fcd34d;border:1px solid #f59e0b55}
+.T{background:#3b82f633;color:#93c5fd;border:1px solid #3b82f655}
+p{font-size:13px;line-height:1.55;color:#e2e8f0;margin:6px 0}
+.tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{white-space:nowrap;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#cbd5e1;padding:6px 11px;font-weight:700;font-size:12px}
+.tabs .on{background:linear-gradient(180deg,#fbbf24,#d97706);color:#111;border-color:#fde68a}
+.locked{opacity:.4;cursor:not-allowed}
+.pts{color:#fcd34d;font-weight:800}
+.bar{height:8px;background:#1e293b;border-radius:99px;overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#fde68a);border-radius:99px;transition:width .3s}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="vp">
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <span id="h1">🧱 100%</span>
+      <span id="h2">🏹 100</span>
+      <span id="h3">WAVE 1/3</span>
+      <span id="h4">☬ +0</span>
+    </div>
+    <button id="pz" onclick="pauseG()">❚❚</button>
+    <div id="toast"></div>
+    <button id="skip" onclick="skipIntro()">SKIP ▶</button>
+  </div>
+  <div id="deck">
+    <div id="pad"><div id="puck"></div></div>
+    <div style="display:flex;gap:9px">
+      <button class="b" id="bv">🏹<br>VOLLEY<i id="cv"></i></button>
+      <button class="b n" id="bj">⚔️<br>JATHA<i id="cj"></i></button>
+      <button class="b" id="br" style="width:58px">☬<br>JAIKARA<i id="cr"></i></button>
+    </div>
+  </div>
+  <div id="ov"></div>
+</div>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════════════════════════════
+const $=id=>document.getElementById(id);
+const cv=$('c'), x=cv.getContext('2d');
+let W=480, H=640;
+function rs(){
+  const r=$('vp').getBoundingClientRect();
+  if(!r.width) return;
+  H=Math.round(W*r.height/r.width);
+  cv.width=W*2; cv.height=H*2;
+  x.setTransform(2,0,0,2,0,0);
+}
+new ResizeObserver(rs).observe($('vp')); rs();
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const GY=()=>H*0.36;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+
+// ═══════════════════════════════════════════════════════════════
+// AUDIO ENGINE — richer layered soundscape
+// ═══════════════════════════════════════════════════════════════
+const AE={
+  ctx:null, master:null, drone:[], droneGain:null, ambGain:null,
+  noiseBuf:null, mute:false, started:false, battleLvl:0,
+  init(){
+    if(this.ctx) return;
+    try{
+      this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      this.master=this.ctx.createGain();
+      this.master.gain.value=0.38;
+      this.master.connect(this.ctx.destination);
+      const len=this.ctx.sampleRate*2;
+      const b=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+      const d=b.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+      this.noiseBuf=b;
+    }catch(e){}
+  },
+  resume(){ if(this.ctx&&this.ctx.state==='suspended') this.ctx.resume(); },
+  startDrone(){
+    this.init(); if(!this.ctx||this.drone.length) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    this.droneGain=ctx.createGain();
+    this.droneGain.gain.setValueAtTime(0,now);
+    this.droneGain.gain.linearRampToValueAtTime(0.055,now+2.8);
+    this.droneGain.connect(this.master);
+    // deep drone + fifth
+    [55,82.5,110].forEach((f,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type='sine'; o.frequency.value=f;
+      if(i===1) o.detune.value=5;
+      if(i===2) o.detune.value=-3;
+      g.gain.value=i===0?0.55:i===1?0.28:0.12;
+      o.connect(g); g.connect(this.droneGain); o.start();
+      this.drone.push(o);
+    });
+    // ambient wind / atmosphere
+    const wind=ctx.createBufferSource(); wind.buffer=this.noiseBuf; wind.loop=true;
+    const wf=ctx.createBiquadFilter(); wf.type='lowpass'; wf.frequency.value=280;
+    this.ambGain=ctx.createGain(); this.ambGain.gain.value=0.035;
+    wind.connect(wf); wf.connect(this.ambGain); this.ambGain.connect(this.master);
+    wind.start();
+    this.started=true;
+  },
+  stopDrone(){
+    if(!this.ctx||!this.drone.length) return;
+    const now=this.ctx.currentTime;
+    this.droneGain.gain.linearRampToValueAtTime(0,now+1.4);
+    if(this.ambGain) this.ambGain.gain.linearRampToValueAtTime(0,now+1.4);
+    this.drone.forEach(o=>{ try{o.stop(now+1.5)}catch(_){} });
+    this.drone=[];
+  },
+  drum(intensity=1, pitch=1){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const src=ctx.createBufferSource(); src.buffer=this.noiseBuf;
+    const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=170*pitch; f.Q.value=2.2;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.18*intensity,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.24);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(now,Math.random()); src.stop(now+0.26);
+    const o=ctx.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(88*pitch,now);
+    o.frequency.exponentialRampToValueAtTime(36*pitch,now+0.14);
+    const og=ctx.createGain();
+    og.gain.setValueAtTime(0.15*intensity,now);
+    og.gain.exponentialRampToValueAtTime(0.001,now+0.2);
+    o.connect(og); og.connect(this.master);
+    o.start(now); o.stop(now+0.22);
+  },
+  pluck(freq=440){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const o=ctx.createOscillator(); o.type='sawtooth'; o.frequency.value=freq;
+    const o2=ctx.createOscillator(); o2.type='sine'; o2.frequency.value=freq*1.498;
+    const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq*2.1; f.Q.value=3.8;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.001,now);
+    g.gain.exponentialRampToValueAtTime(0.085,now+0.007);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.2);
+    o.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    o.start(now); o2.start(now); o.stop(now+0.22); o2.stop(now+0.22);
+  },
+  battleCry(){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const o=ctx.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(260,now);
+    o.frequency.exponentialRampToValueAtTime(95,now+0.65);
+    const vib=ctx.createOscillator(); vib.frequency.value=12;
+    const vg=ctx.createGain(); vg.gain.value=16;
+    vib.connect(vg); vg.connect(o.frequency);
+    const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1100;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.001,now);
+    g.gain.exponentialRampToValueAtTime(0.12,now+0.04);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.6);
+    o.connect(f); f.connect(g); g.connect(this.master);
+    o.start(now); vib.start(now); o.stop(now+0.65); vib.stop(now+0.65);
+  },
+  impact(){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const o=ctx.createOscillator(); o.type='square';
+    o.frequency.setValueAtTime(780,now);
+    o.frequency.exponentialRampToValueAtTime(70,now+0.07);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.055,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.09);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now+0.1);
+  },
+  wallHit(){
+    if(!this.ctx||this.mute) return;
+    this.drum(1.35,0.55);
+    const ctx=this.ctx, now=ctx.currentTime;
+    const o=ctx.createOscillator(); o.type='triangle';
+    o.frequency.setValueAtTime(150,now);
+    o.frequency.exponentialRampToValueAtTime(48,now+0.22);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.09,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.22);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now+0.24);
+  },
+  victory(){
+    if(!this.ctx||this.mute) return;
+    const notes=[220,277,330,440,330,440,554,660,880];
+    notes.forEach((f,i)=>setTimeout(()=>this.pluck(f),i*85));
+    setTimeout(()=>this.drum(1.6,1.05),0);
+    setTimeout(()=>this.drum(1.2,0.9),180);
+  },
+  defeat(){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const o=ctx.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(310,now);
+    o.frequency.exponentialRampToValueAtTime(48,now+1.4);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.11,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+1.4);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now+1.45);
+  },
+  arrowWhoosh(){
+    if(!this.ctx||this.mute) return;
+    const ctx=this.ctx, now=ctx.currentTime;
+    const src=ctx.createBufferSource(); src.buffer=this.noiseBuf;
+    const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1800; f.Q.value=1.2;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.04,now);
+    g.gain.exponentialRampToValueAtTime(0.001,now+0.12);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(now,Math.random()); src.stop(now+0.13);
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SPRITE FACTORY — higher detail + animation frames
+// ═══════════════════════════════════════════════════════════════
+const SPR={};
+function spr(name,w,h,fn){
+  const c=document.createElement('canvas');
+  c.width=w*2; c.height=h*2;
+  const g=c.getContext('2d');
+  g.scale(2,2);
+  fn(g,w,h);
+  SPR[name]=c;
+}
+function buildSprites(){
+  // Sikh defender (archer)
+  spr('singh',22,30,g=>{
+    // turban layers
+    g.fillStyle='#1e3a8a'; g.beginPath(); g.arc(11,5.5,5.5,0,TAU); g.fill();
+    g.fillStyle='#1e40af'; g.beginPath(); g.arc(11,4.2,4.2,0,TAU); g.fill();
+    g.fillStyle='#f59e0b'; g.beginPath(); g.arc(11,3.2,2.2,0,TAU); g.fill();
+    // face + beard
+    g.fillStyle='#c9956a'; g.beginPath(); g.arc(11,10,3.3,0,TAU); g.fill();
+    g.fillStyle='#1a1208'; g.beginPath(); g.arc(11,12.2,2.6,0,Math.PI); g.fill();
+    // body
+    g.fillStyle='#1e3a8a';
+    g.beginPath(); g.moveTo(6.5,13.5); g.lineTo(15.5,13.5); g.lineTo(16.5,26); g.lineTo(5.5,26); g.closePath(); g.fill();
+    // sash
+    g.strokeStyle='#f59e0b'; g.lineWidth=1.9;
+    g.beginPath(); g.moveTo(6.5,15.5); g.lineTo(15.5,20); g.stroke();
+    // legs
+    g.fillStyle='#0f172a'; g.fillRect(7.5,25.5,2.4,4.5); g.fillRect(12,25.5,2.4,4.5);
+    // bow
+    g.strokeStyle='#78350f'; g.lineWidth=1.7;
+    g.beginPath(); g.arc(18.5,16,7.5,-0.95,0.95); g.stroke();
+    g.strokeStyle='#e2e8f0'; g.lineWidth=0.7;
+    g.beginPath();
+    g.moveTo(18.5+7.5*Math.cos(-0.95),16+7.5*Math.sin(-0.95));
+    g.lineTo(18.5+7.5*Math.cos(0.95),16+7.5*Math.sin(0.95));
+    g.stroke();
+  });
+
+  // Five-Singh Jatha unit
+  spr('jatha',52,30,g=>{
+    [5,16,28,40].forEach((ox,i)=>{
+      g.save(); g.translate(ox, i%2?1.5:0);
+      g.fillStyle='#1e40af'; g.beginPath(); g.arc(4,5,3.6,0,TAU); g.fill();
+      g.fillStyle='#c9956a'; g.beginPath(); g.arc(4,9,2.3,0,TAU); g.fill();
+      g.fillStyle='#1e3a8a';
+      g.beginPath(); g.moveTo(1,12); g.lineTo(7,12); g.lineTo(8,24); g.lineTo(0,24); g.fill();
+      g.fillStyle='#0f172a'; g.fillRect(1.2,23,2.2,4.5); g.fillRect(4.8,23,2.2,4.5);
+      g.strokeStyle='#fbbf24'; g.lineWidth=1.3;
+      g.beginPath(); g.moveTo(-1.5,10); g.lineTo(10.5,16.5); g.stroke();
+      g.restore();
+    });
+    // central commander
+    g.fillStyle='#f59e0b'; g.beginPath(); g.arc(26,3.2,3.8,0,TAU); g.fill();
+    g.fillStyle='#c9956a'; g.beginPath(); g.arc(26,7.2,2.4,0,TAU); g.fill();
+    g.fillStyle='#fbbf24';
+    g.beginPath(); g.moveTo(22.5,10); g.lineTo(29.5,10); g.lineTo(30.5,22); g.lineTo(21.5,22); g.fill();
+  });
+
+  // Mughal infantry
+  spr('infantry',22,30,g=>{
+    g.fillStyle='#64748b'; g.beginPath(); g.arc(11,5.5,4.8,0,TAU); g.fill();
+    g.fillStyle='#475569'; g.fillRect(9.8,0.5,2.4,4);
+    g.strokeStyle='#94a3b8'; g.lineWidth=1.3;
+    g.beginPath(); g.moveTo(11,0.8); g.lineTo(11,-3.2); g.stroke();
+    g.fillStyle='#b8845a'; g.beginPath(); g.arc(11,10,3,0,TAU); g.fill();
+    g.fillStyle='#7f1d1d';
+    g.beginPath(); g.moveTo(6.5,13.5); g.lineTo(15.5,13.5); g.lineTo(16.5,26); g.lineTo(5.5,26); g.closePath(); g.fill();
+    g.fillStyle='#475569'; g.fillRect(7.5,14.5,7,5.5);
+    g.fillStyle='#0f172a'; g.fillRect(7.5,25.5,2.4,4.5); g.fillRect(12,25.5,2.4,4.5);
+    g.strokeStyle='#e2e8f0'; g.lineWidth=1.7;
+    g.beginPath(); g.moveTo(17,14.5); g.lineTo(21.5,3.5); g.stroke();
+    g.fillStyle='#78350f'; g.fillRect(16,13.5,3.2,2.2);
+  });
+
+  // Enemy archer
+  spr('archer_enemy',22,30,g=>{
+    g.fillStyle='#475569'; g.beginPath(); g.arc(11,5.5,4.8,0,TAU); g.fill();
+    g.fillStyle='#b8845a'; g.beginPath(); g.arc(11,10,3,0,TAU); g.fill();
+    g.fillStyle='#7f1d1d';
+    g.beginPath(); g.moveTo(6.5,13.5); g.lineTo(15.5,13.5); g.lineTo(16.5,26); g.lineTo(5.5,26); g.closePath(); g.fill();
+    g.fillStyle='#0f172a'; g.fillRect(7.5,25.5,2.4,4.5); g.fillRect(12,25.5,2.4,4.5);
+    g.strokeStyle='#78350f'; g.lineWidth=1.6;
+    g.beginPath(); g.arc(3.5,16,7.5,-2.25,2.25); g.stroke();
+  });
+
+  // Mounted lancer
+  spr('lancer',34,34,g=>{
+    g.fillStyle='#7c2d12';
+    g.beginPath(); g.ellipse(17,21,11,6.5,0,0,TAU); g.fill();
+    g.beginPath(); g.ellipse(25.5,14.5,4.5,3.8,0,0,TAU); g.fill();
+    g.fillStyle='#451a03'; g.fillRect(9.5,26.5,2.4,5.5); g.fillRect(22.5,26.5,2.4,5.5);
+    g.fillStyle='#475569'; g.beginPath(); g.arc(17,8.5,3.8,0,TAU); g.fill();
+    g.fillStyle='#7f1d1d';
+    g.beginPath(); g.moveTo(13.5,12.5); g.lineTo(20.5,12.5); g.lineTo(21.5,19); g.lineTo(12.5,19); g.fill();
+    g.strokeStyle='#a16207'; g.lineWidth=2.1;
+    g.beginPath(); g.moveTo(14.5,15.5); g.lineTo(31.5,4); g.stroke();
+    g.fillStyle='#f1f5f9';
+    g.beginPath(); g.moveTo(31.5,4); g.lineTo(29,6.2); g.lineTo(33.5,8.5); g.fill();
+  });
+
+  // Boss (elephant + howdah)
+  spr('boss',44,44,g=>{
+    g.fillStyle='#4b5563';
+    g.beginPath(); g.ellipse(20,28,15.5,11,0,0,TAU); g.fill();
+    g.beginPath(); g.ellipse(33,19,6.5,7.5,0,0,TAU); g.fill();
+    g.fillStyle='#374151'; g.fillRect(11,35,3.5,7); g.fillRect(26.5,35,3.5,7);
+    g.fillStyle='#fbbf24'; g.beginPath(); g.arc(35,16.5,1.3,0,TAU); g.fill();
+    // howdah
+    g.fillStyle='#78350f'; g.fillRect(13,11,14,7);
+    g.fillStyle='#92400e'; g.fillRect(11,8.5,18,3.5);
+    // rider
+    g.fillStyle='#dc2626'; g.beginPath(); g.arc(20,5.5,4.3,0,TAU); g.fill();
+    g.fillStyle='#fbbf24'; g.beginPath(); g.arc(20,2.5,2.2,0,TAU); g.fill();
+    g.fillStyle='#c9956a'; g.beginPath(); g.arc(20,7.8,2.4,0,TAU); g.fill();
+    g.fillStyle='#1e3a8a'; g.fillRect(16.5,10,7,3.5);
+  });
+
+  // Arrow
+  spr('arrow',20,5,g=>{
+    g.strokeStyle='#fef08a'; g.lineWidth=1.9;
+    g.beginPath(); g.moveTo(1.5,2.5); g.lineTo(16,2.5); g.stroke();
+    g.fillStyle='#38bdf8';
+    g.beginPath(); g.moveTo(19,2.5); g.lineTo(14.5,0); g.lineTo(14.5,5); g.fill();
+    g.fillStyle='#ef4444';
+    g.beginPath(); g.moveTo(1.5,2.5); g.lineTo(-1,0); g.lineTo(3.5,2.5); g.lineTo(-1,5); g.fill();
+  });
+
+  // Fireball / enemy projectile
+  spr('fireball',12,12,g=>{
+    const gr=g.createRadialGradient(6,6,0,6,6,6);
+    gr.addColorStop(0,'#fffbeb');
+    gr.addColorStop(0.35,'#fbbf24');
+    gr.addColorStop(0.75,'#ea580c');
+    gr.addColorStop(1,'#7f1d1d00');
+    g.fillStyle=gr; g.beginPath(); g.arc(6,6,6,0,TAU); g.fill();
+  });
+
+  // Small dust / debris
+  spr('debris',6,6,g=>{
+    g.fillStyle='#a16207'; g.fillRect(1,1,4,4);
+  });
+}
+buildSprites();
+
+// ═══════════════════════════════════════════════════════════════
+// SAVE & HISTORICAL DATA
+// ═══════════════════════════════════════════════════════════════
+let S={pts:0,done:0,up:[0,0,0,0],unl:['sum','today','src']};
+try{ Object.assign(S,JSON.parse(localStorage.getItem('ck1704v3')||'{}')); }catch(e){}
+const sv=()=>{ try{ localStorage.setItem('ck1704v3',JSON.stringify(S)); }catch(e){} };
+const UP=[
+  ['Arrow Craft','+20% arrow damage'],
+  ['Quivers','+20 arrows per level'],
+  ['Mud Walls','+20% wall strength'],
+  ['Jatha Drill','+1.5s Jatha duration']
+];
+
+const CH=[
+{n:'Anandpur Siege & Broken Oaths',d:'May–Dec 1704',tag:'C',waves:3,cnt:6,sp:1,arc:.08,lad:.15,boss:'',ammo:115,fx:'',
+ t:'Hold the evacuation perimeter. Months of blockade ended with assurances of safe passage that were then broken.',
+ s:'You held the perimeter while the column left Anandpur Sahib.'},
+{n:'The Night Crossing of the Sarsa',d:'Dec 1704',tag:'C',waves:3,cnt:7,sp:1.08,arc:.12,lad:.12,boss:'',ammo:105,fx:'river',
+ t:'Attackers press from the flooded river. The crossing separated the family: Mata Gujri Ji and the younger Sahibzade went toward Sirhind.',
+ s:'The crossing was shielded, but the family was separated at the Sarsa.'},
+{n:'Fortifying the Kachi Garhi',d:'Dec 1704 (some say 1705)',tag:'C',waves:3,cnt:8,sp:1,arc:.15,lad:.2,boss:'',ammo:115,fx:'',
+ t:'About forty Sikhs hold the elevated mud-brick haveli of Chaudhry Budhi Chand against imperial and hill forces.',
+ s:'The elevated walls stopped the first encirclement.'},
+{n:'The Gate Assault & Nahar Khan',d:'Day 1 at Chamkaur',tag:'C',waves:4,cnt:8,sp:1.05,arc:.18,lad:.28,boss:'NAHAR KHAN',ammo:105,fx:'',
+ t:'The Zafarnama records an officer, Nahar Khan, struck down by an arrow as the wall was attacked. Beat the final officer.',
+ s:'Disciplined volleys broke the assault on the gate.'},
+{n:'Sortie of Sahibzada Ajit Singh Ji',d:'Chamkaur, age about 18',tag:'C',waves:3,cnt:9,sp:1.1,arc:.2,lad:.15,boss:'',ammo:55,fx:'',
+ t:'Arrows are low. Use the five-Singh Jatha often and move it with the pad. The Sahibzada led the first sortie and attained shaheedi.',
+ s:'Five-Singh sorties carried the defence when arrows ran short.'},
+{n:'Sortie of Jujhar Singh Ji & Panj Pyare',d:'Chamkaur, age about 14',tag:'C',waves:4,cnt:9,sp:1.14,arc:.22,lad:.15,boss:'COMMANDER',ammo:45,fx:'',
+ t:'Sahibzada Jujhar Singh Ji and three of the original Panj Pyare fell at Chamkaur. This is a separate event from Sirhind.',
+ s:'The second sortie held the walls until nightfall.'},
+{n:'Gurmata & Departure by Night',d:'Night at Chamkaur',tag:'T',waves:4,cnt:10,sp:1.18,arc:.25,lad:.12,boss:'',ammo:65,fx:'night',
+ t:'The surviving Khalsa passed a Gurmata asking the Guru to leave. Details like Bhai Sangat Singh Ji wearing the kalgi are traditional accounts. Light is limited.',
+ s:'The Guru departed toward Machhiwara and Malwa. The Zafarnama followed from Dina.'}
+];
+const TG={C:'CONFIRMED / WELL ATTESTED',D:'DISPUTED / UNCERTAIN',T:'TRADITIONAL ACCOUNT'};
+
+const CX=[
+{id:'sum',n:'Summary',tag:'C',unlock:0,
+ t:'Chamkaur was fought in December 1704 (some chronologies say 1705). About forty Sikhs led by Guru Gobind Singh Ji held Chaudhry Budhi Chand\'s elevated mud-brick haveli against forces from Sirhind and Lahore plus hill chiefs. The Zafarnama says forty men faced a vast host. Exact enemy numbers are not known, so this game uses gameplay numbers only.'},
+{id:'andsar',n:'Anandpur & Sarsa',tag:'C',unlock:1,
+ t:'A prolonged blockade of Anandpur Sahib ended with assurances of safe passage that were broken. At the flooded Sarsa the family was separated. Later stories about the bullock convoy and the Majha Sikhs\' disclaimer are traditional accounts.'},
+{id:'sahib',n:'The Sahibzade',tag:'C',unlock:4,
+ t:'Ajit Singh Ji (about 18) and Jujhar Singh Ji (about 14) fell fighting at Chamkaur. Zorawar Singh Ji (about 9) and Fateh Singh Ji (about 6 or 7) were executed days later at Sirhind, where Mata Gujri Ji also passed away. These are separate events.'},
+{id:'panj',n:'Panj Pyare & Gurmata',tag:'T',unlock:5,
+ t:'Three of the original Panj Pyare, Bhai Himmat Singh, Bhai Mohkam Singh and Bhai Sahib Singh, fell at Chamkaur. The surviving Khalsa\'s collective decision for the Guru to leave is widely held. Bhai Sangat Singh Ji wearing the kalgi, and help from Nabi Khan and Ghani Khan at Machhiwara, come from Sikh tradition.'},
+{id:'zaf',n:'Zafarnama',tag:'C',unlock:6,
+ t:'A Persian verse letter from Guru Gobind Singh Ji to Aurangzeb, written after Chamkaur from Malwa. It condemns broken oaths and defends resistance when other means fail. It is the key first-hand source. No quotations are given here to avoid inexact wording.'},
+{id:'date',n:'1704 or 1705?',tag:'D',unlock:0,
+ t:'Scholars differ because of Bikrami year conversion and how Mughal records are read. J.S. Grewal and others support December 1704, while the Encyclopaedia of Sikhism and traditional dating often give 1705. This game says "Dec 1704 (some say 1705)" and takes no side beyond that.'},
+{id:'today',n:'Today',tag:'C',unlock:0,
+ t:'Gurdwara Garhi Sahib and Gurdwara Qatalgarh Sahib at Chamkaur Sahib (Rupnagar district, Punjab) mark the haveli and the battlefield. Pilgrims gather every December for the Shaheedi Jor Mela.'},
+{id:'src',n:'Sources',tag:'C',unlock:0,
+ t:'Zafarnama; Sainapati, Sri Gur Sobha; Ahkam-i-Alamgiri; Bhatt Vahis; Harbans Singh (ed.), Encyclopaedia of Sikhism; J.S. Grewal, The Sikhs of the Punjab; Khushwant Singh, A History of the Sikhs. Gameplay is a dramatisation, with no invented dialogue or casualty counts.'}
+];
+function unlockCheck(){
+  CX.forEach(c=>{ if(S.done>=c.unlock && !S.unl.includes(c.id)){ S.unl.push(c.id); sv(); } });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let G={m:'menu',ci:S.done>=CH.length?CH.length-1:S.done};
+let E=[], A=[], P=[], F=[], Debris=[];
+let ci=0, sel=0;
+const pad={x:0,y:0,id:null};
+
+function toast(s){
+  const t=$('toast');
+  t.textContent=s; t.style.opacity=1;
+  clearTimeout(t._t);
+  t._t=setTimeout(()=>t.style.opacity=0,1600);
+}
+function ov(h){
+  const o=$('ov');
+  o.innerHTML=h; o.style.display=h?'block':'none'; o.scrollTop=0;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MENU / UI
+// ═══════════════════════════════════════════════════════════════
+function menu(){
+  G.m='menu'; AE.stopDrone();
+  ci=Math.min(sel,S.done,CH.length-1);
+  const progress=Math.min(100,(S.done/CH.length)*100);
+  ov(`<h1>CHAMKAUR 1704</h1>
+  <div class="sub">THE GARHI OF FORTY SINGHS</div>
+  <p style="text-align:center;margin:6px 0 2px">ਚਮਕੌਰ ਦੀ ਗੜ੍ਹੀ</p>
+  <p style="text-align:center;margin:2px 0 8px">Khalsa points: <span class="pts">${S.pts}</span></p>
+  <div class="bar"><i style="width:${progress}%"></i></div>
+  ${CH.map((c,i)=>`<button class="row ${i===ci?'sel':''}" ${i>S.done?'disabled':''} onclick="sel=${i};menu()">
+    <b>${i+1}. ${c.n}</b>${i<S.done?' ✓':''}<br>
+    <small style="color:#94a3b8">${i>S.done?'🔒 Locked':c.d}</small>
+  </button>`).join('')}
+  <p><span class="tg ${CH[ci].tag}">${TG[CH[ci].tag]}</span><br>${CH[ci].t}</p>
+  <button class="go" onclick="start(${ci})">DEPLOY ▶</button>
+  <button class="go o" onclick="upg()">⚒ UPGRADES</button>
+  <button class="go o" onclick="cdx(0)">📖 HISTORICAL ARCHIVE (${S.unl.length}/${CX.length})</button>`);
+}
+function upg(){
+  ov(`<h2>Upgrades</h2>
+  <p>Khalsa points: <span class="pts">${S.pts}</span></p>`+
+  UP.map((u,i)=>{
+    const c=10*(S.up[i]+1);
+    const maxed=S.up[i]>=5;
+    return `<button class="row" ${maxed||S.pts<c?'disabled':''} onclick="buy(${i})">
+      <b>${u[0]}</b> Lv ${S.up[i]}/5<br>
+      <small>${u[1]} • ${maxed?'MAX':`cost ${c}`}</small>
+    </button>`;
+  }).join('')+
+  `<button class="go o" onclick="menu()">◀ BACK</button>`);
+}
+function buy(i){
+  const c=10*(S.up[i]+1);
+  if(S.pts>=c && S.up[i]<5){ S.pts-=c; S.up[i]++; sv(); AE.pluck(420); }
+  upg();
+}
+function cdx(i){
+  i=Math.min(i,CX.length-1);
+  const entry=CX[i];
+  const locked=!S.unl.includes(entry.id);
+  ov(`<h2>Historical Archive</h2>
+  <div class="tabs">${CX.map((c,j)=>
+    `<button class="${j===i?'on':''} ${S.unl.includes(c.id)?'':'locked'}" onclick="cdx(${j})">
+      ${S.unl.includes(c.id)?c.n:'🔒 '+c.n}
+    </button>`).join('')}</div>
+  ${locked
+    ? `<p style="text-align:center;color:#94a3b8;padding:24px">🔒 Complete chapter ${entry.unlock+1} to unlock this entry.</p>`
+    : `<span class="tg ${entry.tag}">${TG[entry.tag]}</span><p>${entry.t}</p>`}
+  <button class="go o" onclick="${G.m==='paused'?'pauseUI()':'menu()'}">◀ RETURN</button>`);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CINEMATIC INTRO
+// ═══════════════════════════════════════════════════════════════
+function start(i){ intro(ci=i); }
+function intro(i){
+  G={m:'intro',ci:i,introT:0,introSkipped:false};
+  E=[]; A=[]; P=[]; F=[]; Debris=[];
+  ov(''); $('skip').style.display='block';
+  AE.init(); AE.resume(); AE.startDrone();
+  AE.drum(1.25,0.9);
+  setTimeout(()=>AE.drum(0.75,1.15),420);
+}
+function skipIntro(){ if(G.m==='intro') G.introSkipped=true; }
+function renderIntro(dt){
+  G.introT+=dt;
+  const c=CH[G.ci];
+  const t=G.introT;
+  const fadeIn=Math.min(t/0.55,1);
+  const fadeOut=Math.min(Math.max((3.6-t)/0.55,0),1);
+  const alpha=Math.min(fadeIn,fadeOut);
+
+  x.fillStyle='#020617'; x.fillRect(0,0,W,H);
+
+  // atmospheric scene
+  x.save();
+  x.globalAlpha=alpha*0.45;
+  drawIntroScene(G.ci,t);
+  x.restore();
+
+  // text block
+  x.save();
+  x.globalAlpha=alpha;
+  x.textAlign='center';
+  x.fillStyle='#fcd34d';
+  x.font='900 11px system-ui';
+  x.fillText('CHAPTER '+(G.ci+1),W/2,H*0.26);
+  x.font='900 23px Georgia';
+  const words=c.n.split(' ');
+  const lines=[]; let line='';
+  words.forEach(w=>{
+    const test=line?line+' '+w:w;
+    if(x.measureText(test).width>W-44){ lines.push(line); line=w; }
+    else line=test;
+  });
+  if(line) lines.push(line);
+  lines.forEach((l,k)=>x.fillText(l,W/2,H*0.32+k*27));
+  x.font='700 13px system-ui';
+  x.fillStyle='#93c5fd';
+  x.fillText(c.d,W/2,H*0.32+lines.length*27+15);
+
+  // tag
+  const tagW=148, tagX=W/2-tagW/2, tagY=H*0.32+lines.length*27+32;
+  x.fillStyle=c.tag==='C'?'#10b98133':'#3b82f633';
+  x.beginPath(); x.roundRect(tagX,tagY,tagW,18,9); x.fill();
+  x.fillStyle=c.tag==='C'?'#6ee7b7':'#93c5fd';
+  x.font='800 10px system-ui';
+  x.fillText(TG[c.tag],W/2,tagY+12.5);
+
+  // description
+  x.font='400 12px system-ui'; x.fillStyle='#e2e8f0';
+  const dWords=c.t.split(' ');
+  const dLines=[]; let dLine='';
+  dWords.forEach(w=>{
+    const test=dLine?dLine+' '+w:w;
+    if(x.measureText(test).width>W-52){ dLines.push(dLine); dLine=w; }
+    else dLine=test;
+  });
+  if(dLine) dLines.push(dLine);
+  dLines.forEach((l,k)=>x.fillText(l,W/2,H*0.70+k*17));
+  x.restore();
+
+  if(G.introSkipped||G.introT>3.6) beginPlay();
+}
+function drawIntroScene(ci,t){
+  const fx=CH[ci].fx;
+  if(fx==='river'){
+    x.fillStyle='#0c1a2e'; x.fillRect(0,H*0.68,W,H*0.32);
+    for(let i=0;i<4;i++){
+      x.globalAlpha=0.25+Math.sin(t*1.5+i)*0.1;
+      x.fillStyle='#3b82f6';
+      x.beginPath();
+      x.ellipse(W*0.25+i*70,H*0.78+Math.sin(t*2+i)*4,36,5,0,0,TAU);
+      x.fill();
+    }
+    for(let i=0;i<6;i++){
+      const px=W*0.12+i*55+Math.sin(t*0.6+i)*6;
+      const py=H*0.71;
+      x.fillStyle='#020617';
+      x.beginPath(); x.arc(px,py-9,3.2,0,TAU); x.fill();
+      x.fillRect(px-2.2,py-6,4.4,13);
+    }
+  } else if(fx==='night'){
+    for(let i=0;i<50;i++){
+      const sx=(i*137+ci*40)%W, sy=(i*89)%(H*0.48);
+      x.globalAlpha=0.35+Math.sin(t*2.2+i)*0.35;
+      x.fillStyle='#fef3c7'; x.fillRect(sx,sy,1.6,1.6);
+    }
+    x.globalAlpha=0.5;
+    x.fillStyle='#e0e7ff'; x.beginPath(); x.arc(W*0.82,H*0.14,22,0,TAU); x.fill();
+    x.fillStyle='#020617'; x.beginPath(); x.arc(W*0.85,H*0.12,19,0,TAU); x.fill();
+  } else {
+    x.fillStyle='#1e293b';
+    x.beginPath(); x.moveTo(0,H*0.68);
+    for(let px=0;px<=W;px+=36) x.lineTo(px,H*0.68-Math.sin(px*0.012+ci)*22-12);
+    x.lineTo(W,H*0.84); x.lineTo(0,H*0.84); x.fill();
+    for(let i=0;i<7;i++){
+      const px=W*0.08+i*60+((t*28)%70);
+      const py=H*0.76+Math.sin(i)*3;
+      x.fillStyle='#020617';
+      x.beginPath(); x.arc(px,py-11,3.6,0,TAU); x.fill();
+      x.fillRect(px-2.3,py-8,4.6,15);
+      x.fillRect(px-4.5,py+5,2.2,5.5); x.fillRect(px+2.3,py+5,2.2,5.5);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GAMEPLAY
+// ═══════════════════════════════════════════════════════════════
+function beginPlay(){
+  $('skip').style.display='none';
+  const c=CH[G.ci];
+  const wallBase=100*(1+0.2*S.up[2]);
+  G={
+    m:'play', ci:G.ci,
+    wall:wallBase, mw:wallBase,
+    ar:c.ammo+20*S.up[1],
+    w:0, left:0, sp:1,
+    vc:0, jc:0, rc:0, jat:0,
+    jx:W/2, jy:H*0.52,
+    aim:Math.PI/2,
+    earn:0, hold:false, sk:0, en:0, t:0,
+    combo:0, comboT:0,
+    flash:0
+  };
+  E=[]; A=[]; P=[]; F=[]; Debris=[];
+  wave();
+}
+function wave(){
+  G.w++;
+  G.left=Math.round(CH[G.ci].cnt + G.w*3.2);
+  G.sp=0.55;
+  toast(`WAVE ${G.w} OF ${CH[G.ci].waves}`);
+  AE.drum(1.15,0.92);
+}
+function spawn(){
+  const c=CH[G.ci];
+  let sx,sy,r=Math.random();
+  if(c.fx==='river'||r<0.52){ sx=rnd(36,W-36); sy=H+18; }
+  else if(r<0.76){ sx=-18; sy=H*rnd(0.48,0.92); }
+  else{ sx=W+18; sy=H*rnd(0.48,0.92); }
+  const last=G.left===1 && G.w===c.waves && c.boss;
+  const q=Math.random();
+  let k=last?'boss': q<c.arc?'arc': q<c.arc+c.lad?'lad':'inf';
+  const hp={boss:280,arc:42,lad:95,inf:58}[k];
+  E.push({
+    x:sx,y:sy,k,hp,m:hp,
+    sp:(k==='boss'?44:k==='lad'?39:52+Math.random()*15)*c.sp,
+    at:1.1, fl:0, burn:0, ang:0
+  });
+}
+function volley(){
+  if(G.m!=='play'||G.vc>0) return;
+  if(G.ar<=0){ toast('QUIVERS EMPTY — USE JATHA OR JAIKARA'); return; }
+  const n=Math.min(5,G.ar);
+  G.ar-=n; G.vc=0.38;
+  AE.pluck(540); AE.pluck(690);
+  AE.arrowWhoosh();
+  for(let i=0;i<n;i++){
+    const a=G.aim+(i-(n-1)/2)*0.105;
+    A.push({
+      x:W/2+Math.cos(a)*30,
+      y:GY()+Math.sin(a)*30,
+      vx:Math.cos(a)*560, vy:Math.sin(a)*560, a
+    });
+  }
+}
+function jatha(){
+  if(G.m!=='play'||G.jc>0||G.jat>0) return;
+  G.jc=10.5; G.jat=6.2+1.5*S.up[3];
+  G.jx=W/2; G.jy=H*0.52;
+  AE.battleCry(); AE.drum(1.35,1.0);
+  toast('FIVE-SINGH JATHA!');
+}
+function rally(){
+  if(G.m!=='play'||G.rc>0) return;
+  G.rc=13.5; G.ar+=26; G.wall=Math.min(G.mw,G.wall+12);
+  AE.battleCry(); AE.drum(1.45,1.15);
+  pf(W/2,GY(),'#fbbf24',20);
+  toast('BOLE SO NIHAL! +26 ARROWS');
+}
+function pf(px,py,col,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*TAU, s=28+Math.random()*100;
+    F.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:0.4,c:col,r:1.8+Math.random()*2});
+  }
+}
+function kill(e){
+  const p=e.k==='boss'?18:e.k==='arc'?2:e.k==='lad'?3:1;
+  G.earn+=p; G.en++;
+  G.combo++; G.comboT=2.1;
+  if(G.combo>=5 && G.combo%5===0){ G.earn+=6; toast('COMBO ×'+G.combo+' +6'); }
+  pf(e.x,e.y,'#fbbf24',10);
+  // debris
+  for(let i=0;i<5;i++){
+    Debris.push({
+      x:e.x,y:e.y,
+      vx:(Math.random()-0.5)*140,
+      vy:-40-Math.random()*90,
+      l:0.5+Math.random()*0.4,
+      rot:Math.random()*TAU
+    });
+  }
+  if(e.k==='boss'){ AE.drum(1.55,0.75); setTimeout(()=>AE.drum(1.25,1.15),220); }
+}
+function dmgWall(d){
+  G.wall=Math.max(0,G.wall-d);
+  G.sk=0.16; G.combo=0; G.flash=0.12;
+  AE.wallHit();
+  // wall dust
+  for(let i=0;i<6;i++){
+    Debris.push({
+      x:W/2+(Math.random()-0.5)*80,
+      y:GY()+rnd(-20,30),
+      vx:(Math.random()-0.5)*60,
+      vy:-20-Math.random()*40,
+      l:0.4+Math.random()*0.3,
+      rot:0
+    });
+  }
+  if(G.wall<=0) endG(false);
+}
+function upd(dt){
+  mist(dt);
+  if(G.m!=='play') return;
+  G.t+=dt;
+  G.vc=Math.max(0,G.vc-dt);
+  G.jc=Math.max(0,G.jc-dt);
+  G.rc=Math.max(0,G.rc-dt);
+  G.sk=Math.max(0,G.sk-dt);
+  G.comboT=Math.max(0,G.comboT-dt);
+  G.flash=Math.max(0,G.flash-dt);
+  if(G.comboT<=0) G.combo=0;
+  if(G.hold) volley();
+
+  // Jatha movement
+  if(G.jat>0){
+    G.jat-=dt;
+    G.jx=cl(G.jx+pad.x*220*dt,28,W-28);
+    G.jy=cl(G.jy+pad.y*220*dt,H*0.44,H-28);
+    if(G.jat<=0) toast('JATHA RETURNED');
+  }
+
+  // spawning
+  if(G.left>0){
+    G.sp-=dt;
+    if(G.sp<=0){
+      spawn(); G.left--;
+      G.sp=Math.max(0.55,1.28-G.w*0.11);
+    }
+  } else if(!E.length){
+    if(G.w<CH[G.ci].waves) wave();
+    else{ endG(true); return; }
+  }
+
+  // arrows
+  for(let i=A.length-1;i>=0;i--){
+    const a=A[i];
+    a.x+=a.vx*dt; a.y+=a.vy*dt;
+    let hit=false;
+    for(let j=E.length-1;j>=0;j--){
+      const e=E[j];
+      if(Math.hypot(a.x-e.x,a.y-e.y)<16){
+        e.hp-=38*(1+0.2*S.up[0]);
+        e.fl=0.09; hit=true;
+        pf(a.x,a.y,'#fde047',6);
+        AE.impact();
+        if(e.hp<=0){ kill(e); E.splice(j,1); }
+        break;
+      }
+    }
+    if(hit||a.x<-24||a.x>W+24||a.y<-24||a.y>H+24) A.splice(i,1);
+  }
+
+  // enemies
+  const tx=W/2, ty=GY()+18;
+  for(let i=E.length-1;i>=0;i--){
+    const e=E[i];
+    e.fl-=dt;
+    const d=Math.hypot(tx-e.x,ty-e.y);
+    const an=Math.atan2(ty-e.y,tx-e.x);
+    e.ang=an;
+    const stop=e.k==='arc'?195:64;
+    if(CH[G.ci].fx==='river') e.x+=Math.sin(G.t*2.1+i)*24*dt;
+    if(d>stop){
+      e.x+=Math.cos(an)*e.sp*dt;
+      e.y+=Math.sin(an)*e.sp*dt;
+    } else {
+      e.at-=dt;
+      if(e.at<=0){
+        e.at=e.k==='arc'?2.15:e.k==='boss'?1.1:1.2;
+        if(e.k==='arc'){
+          P.push({x:e.x,y:e.y,vx:Math.cos(an)*175,vy:Math.sin(an)*175});
+        } else {
+          dmgWall(e.k==='boss'?9.5:e.k==='lad'?7:4.2);
+        }
+        if(G.m!=='play') return;
+      }
+    }
+    // Jatha damage
+    if(G.jat>0 && Math.hypot(e.x-G.jx,e.y-G.jy)<40){
+      e.hp-=135*dt; e.fl=0.08;
+      if(Math.random()<0.12) AE.pluck(880);
+      if(e.hp<=0){ kill(e); E.splice(i,1); }
+    }
+  }
+
+  // enemy projectiles
+  for(let i=P.length-1;i>=0;i--){
+    const p=P[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(Math.hypot(p.x-tx,p.y-ty)<28){
+      dmgWall(3.2); P.splice(i,1);
+      if(G.m!=='play') return;
+    } else if(p.x<-24||p.x>W+24||p.y<-24||p.y>H+24) P.splice(i,1);
+  }
+
+  // particles
+  for(let i=F.length-1;i>=0;i--){
+    const p=F[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    p.vy+=40*dt;
+    if((p.l-=dt)<=0) F.splice(i,1);
+  }
+  // debris
+  for(let i=Debris.length-1;i>=0;i--){
+    const d=Debris[i];
+    d.x+=d.vx*dt; d.y+=d.vy*dt;
+    d.vy+=120*dt; d.rot+=dt*6;
+    if((d.l-=dt)<=0) Debris.splice(i,1);
+  }
+
+  hud();
+}
+function hud(){
+  const pct=Math.ceil(G.wall/G.mw*100);
+  $('h1').textContent=`🧱 ${pct}%`;
+  $('h2').textContent=`🏹 ${G.ar}`;
+  $('h3').textContent=`WAVE ${G.w}/${CH[G.ci].waves}`;
+  $('h4').textContent=`☬ +${G.earn}${G.combo>1?' ×'+G.combo:''}`;
+  $('cv').style.height=(G.vc/0.38*100)+'%';
+  $('cj').style.height=(G.jat>0?100:G.jc/10.5*100)+'%';
+  $('cr').style.height=(G.rc/13.5*100)+'%';
+  $('bv').disabled=G.vc>0;
+  $('bj').disabled=G.jc>0||G.jat>0;
+  $('br').disabled=G.rc>0;
+}
+function endG(win){
+  if(G.m!=='play') return;
+  G.m=win?'win':'lose';
+  if(win){ AE.victory(); AE.stopDrone(); }
+  else{ AE.defeat(); AE.stopDrone(); }
+  const c=CH[G.ci];
+  let bonus=0;
+  if(win){
+    bonus=22;
+    S.pts+=G.earn+bonus;
+    S.done=Math.max(S.done,Math.min(G.ci+1,CH.length));
+    unlockCheck(); sv();
+  } else {
+    S.pts+=Math.floor(G.earn/2); sv();
+  }
+  const last=win&&G.ci===CH.length-1;
+  ov(`<h2>${win?(last?'THE KHALSA ENDURES':'CHAPTER COMPLETE'):'PARAPET BREACHED'}</h2>
+  <span class="tg ${c.tag}">${TG[c.tag]}</span>
+  <p>${win?c.s:'The mud-brick walls were overwhelmed. Spend points on upgrades and try again.'}</p>
+  <p>Attackers repelled: <b>${G.en}</b> • Points earned: <span class="pts">${win?G.earn+bonus:Math.floor(G.earn/2)}</span></p>
+  ${win&&!last?`<button class="go" onclick="start(${G.ci+1})">NEXT CHAPTER ▶</button>`:''}
+  ${win?'':`<button class="go" onclick="start(${G.ci})">RETRY ▶</button>`}
+  <button class="go o" onclick="upg()">⚒ UPGRADES</button>
+  <button class="go o" onclick="cdx(${Math.min(G.ci,7)})">📖 ARCHIVE</button>
+  <button class="go o" onclick="sel=Math.min(${G.ci+(win?1:0)},S.done);menu()">CHAPTER MENU</button>`);
+}
+function pauseG(){
+  if(G.m==='play'){ G.m='paused'; pauseUI(); }
+  else if(G.m==='paused'){ G.m='play'; ov(''); }
+}
+function pauseUI(){
+  ov(`<h2>GARHI PAUSED</h2>
+  <button class="go" onclick="pauseG()">RESUME</button>
+  <button class="go o" onclick="cdx(2)">📖 ARCHIVE</button>
+  <button class="go o" onclick="AE.mute=!AE.mute;this.textContent=AE.mute?'🔇 SOUND OFF':'🔊 SOUND ON'">
+    ${AE.mute?'🔇 SOUND OFF':'🔊 SOUND ON'}
+  </button>
+  <button class="go o" onclick="start(${G.ci})">RESTART</button>
+  <button class="go o" onclick="AE.stopDrone();G.m='menu';menu()">CHAPTER MENU</button>`);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MIST / ATMOSPHERE
+// ═══════════════════════════════════════════════════════════════
+let M=[];
+for(let i=0;i<28;i++){
+  M.push({x:Math.random()*480,y:Math.random()*700,r:18+Math.random()*34,a:0.035+Math.random()*0.045,v:10+Math.random()*16});
+}
+function mist(dt){
+  M.forEach(m=>{
+    m.x+=m.v*(dt||0.016);
+    if(m.x>W+50) m.x=-50;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function draw(){
+  if(G.m==='intro'){ renderIntro(1/60); return; }
+  x.save();
+  if(G.sk>0) x.translate((Math.random()-0.5)*9,(Math.random()-0.5)*9);
+
+  const hy=H*0.15;
+  const c=CH[G.ci]||CH[0];
+  const active=G.m==='play'||G.m==='paused'||G.m==='win'||G.m==='lose';
+
+  // sky
+  let g=x.createLinearGradient(0,0,0,hy+10);
+  if(c.fx==='night'){
+    g.addColorStop(0,'#0f172a'); g.addColorStop(1,'#1e293b');
+  } else {
+    g.addColorStop(0,'#3d5a80'); g.addColorStop(0.7,'#7c9ab8'); g.addColorStop(1,'#dbe6ee');
+  }
+  x.fillStyle=g; x.fillRect(0,0,W,hy+10);
+
+  // sun / moon
+  if(c.fx==='night'){
+    x.fillStyle='#e0e7ff'; x.beginPath(); x.arc(W*0.78,hy*0.38,19,0,TAU); x.fill();
+    x.fillStyle='#0f172a'; x.beginPath(); x.arc(W*0.78+6,hy*0.38-3.5,17,0,TAU); x.fill();
+  } else {
+    const sg=x.createRadialGradient(W*0.8,hy*0.38,0,W*0.8,hy*0.38,55);
+    sg.addColorStop(0,'#fef3c7'); sg.addColorStop(1,'#fef3c700');
+    x.fillStyle=sg; x.beginPath(); x.arc(W*0.8,hy*0.38,55,0,TAU); x.fill();
+    x.fillStyle='#fff7d6'; x.beginPath(); x.arc(W*0.8,hy*0.38,15,0,TAU); x.fill();
+  }
+
+  // distant mountains
+  x.fillStyle=c.fx==='night'?'#1e293b':'#64748b';
+  x.beginPath(); x.moveTo(0,hy);
+  [[60,-16],[140,-7],[230,-22],[335,-9],[420,-18],[W,-5]].forEach(p=>x.lineTo(p[0],hy+p[1]));
+  x.lineTo(W,hy+6); x.lineTo(0,hy+6); x.fill();
+
+  // ground
+  g=x.createLinearGradient(0,hy,0,H);
+  if(c.fx==='river'){
+    g.addColorStop(0,'#1e3a5f'); g.addColorStop(0.45,'#2563eb'); g.addColorStop(1,'#0f172a');
+  } else if(c.fx==='night'){
+    g.addColorStop(0,'#374151'); g.addColorStop(1,'#111827');
+  } else {
+    g.addColorStop(0,'#8d7b5c'); g.addColorStop(1,'#6b5a42');
+  }
+  x.fillStyle=g; x.fillRect(0,hy,W,H-hy);
+
+  // ground detail / water lines
+  if(c.fx==='river'){
+    x.strokeStyle='#bae6fd33'; x.lineWidth=2;
+    for(let y=hy+20;y<H;y+=28){
+      const s=Math.sin(performance.now()*0.0035+y*0.04)*16;
+      x.beginPath(); x.moveTo(16+s,y); x.lineTo(W-16+s,y); x.stroke();
+    }
+  } else {
+    x.fillStyle=c.fx==='night'?'#1f2937':'#6b5d45';
+    for(let i=0;i<22;i++){
+      const px=(i*73)%W, py=hy+28+((i*41)%(H-hy-50));
+      x.fillRect(px,py,3.2,2.2);
+    }
+  }
+
+  // ─── GARHI ───
+  const gx=W/2, gy=GY();
+  x.save(); x.translate(gx,gy);
+
+  // soft shadow
+  x.fillStyle='#00000044';
+  x.beginPath(); x.ellipse(0,16,138,82,0,0,TAU); x.fill();
+
+  // outer wall
+  x.fillStyle='#9a7144'; x.strokeStyle='#451a03'; x.lineWidth=2.6;
+  x.beginPath(); x.roundRect(-102,-62,204,124,9); x.fill(); x.stroke();
+
+  // battlements
+  for(let i=-94;i<=94;i+=20){
+    x.fillStyle='#7c5a36'; x.fillRect(i,-71,11,9);
+    x.strokeRect(i,-71,11,9);
+  }
+
+  // corner towers
+  [[-102,-62],[102,-62],[-102,62],[102,62]].forEach(p=>{
+    x.fillStyle='#8c6239'; x.beginPath(); x.arc(p[0],p[1],16,0,TAU); x.fill(); x.stroke();
+    x.fillStyle='#6b4927'; x.beginPath(); x.arc(p[0],p[1]-3.5,7.5,0,TAU); x.fill();
+  });
+
+  // inner wall
+  x.fillStyle='#6b4927'; x.fillRect(-86,-46,172,92);
+
+  // gate
+  x.fillStyle='#c2996b'; x.fillRect(-46,-30,92,52);
+  x.fillStyle='#3e1f0d';
+  x.beginPath();
+  x.moveTo(-21,54); x.lineTo(-21,24); x.arc(0,24,21,Math.PI,0); x.lineTo(21,54); x.fill();
+
+  // damage cracks
+  if(active && G.wall/G.mw<0.55){
+    x.strokeStyle='#1a0f08'; x.lineWidth=1.6;
+    x.beginPath(); x.moveTo(-74,-42); x.lineTo(-62,-30); x.lineTo(-68,-18); x.stroke();
+    x.beginPath(); x.moveTo(52,28); x.lineTo(64,40); x.lineTo(58,52); x.stroke();
+  }
+  if(active && G.wall/G.mw<0.28){
+    x.strokeStyle='#1a0f08'; x.lineWidth=2.2;
+    x.beginPath(); x.moveTo(-94,2); x.lineTo(-72,8); x.lineTo(-62,-12); x.stroke();
+    x.beginPath(); x.moveTo(74,-32); x.lineTo(86,-20); x.lineTo(80,-4); x.stroke();
+  }
+
+  // Nishan Sahib
+  x.strokeStyle='#fef3c7'; x.lineWidth=2.2;
+  x.beginPath(); x.moveTo(0,-62); x.lineTo(0,-94); x.stroke();
+  const wave=Math.sin(performance.now()*0.0075)*3.5;
+  x.fillStyle='#f59e0b';
+  x.beginPath(); x.moveTo(0,-94); x.lineTo(26,-86+wave); x.lineTo(0,-78); x.fill();
+  x.fillStyle='#1e3a8a';
+  x.beginPath(); x.arc(13,-86+wave*0.5,3.3,0,TAU); x.fill();
+
+  x.restore();
+
+  // defenders on wall
+  if(active){
+    const defenders=[[-82,-48],[-48,-48],[48,-48],[82,-48],[-32,64],[32,64]];
+    defenders.forEach((d,i)=>{
+      x.save();
+      x.translate(gx+d[0],gy+d[1]);
+      x.scale(0.88,0.88);
+      // slight idle bob
+      x.translate(0,Math.sin(performance.now()*0.003+i)*1.2);
+      x.drawImage(SPR.singh,-11,-15,22,30);
+      x.restore();
+    });
+  }
+
+  // aim line
+  if(G.m==='play' && G.jat<=0){
+    x.save();
+    x.strokeStyle='#fbbf2466'; x.lineWidth=2;
+    x.setLineDash([7,6]);
+    x.beginPath();
+    x.moveTo(gx,gy);
+    x.lineTo(gx+Math.cos(G.aim)*180,gy+Math.sin(G.aim)*180);
+    x.stroke();
+    x.restore();
+  }
+
+  // Jatha
+  if(G.jat>0 && active){
+    x.save(); x.translate(G.jx,G.jy);
+    // aura
+    const hg=x.createRadialGradient(0,0,6,0,0,48);
+    hg.addColorStop(0,'#fbbf2440'); hg.addColorStop(1,'#fbbf2400');
+    x.fillStyle=hg; x.beginPath(); x.arc(0,0,48,0,TAU); x.fill();
+    x.strokeStyle='#fbbf24bb'; x.lineWidth=2.2;
+    x.beginPath(); x.arc(0,0,34,0,TAU); x.stroke();
+    x.drawImage(SPR.jatha,-26,-15,52,30);
+    x.restore();
+  }
+
+  // enemies
+  if(active){
+    E.forEach(e=>{
+      x.save(); x.translate(e.x,e.y);
+      if(e.fl>0) x.filter='brightness(2.2)';
+      const ss=e.k==='boss'?19:e.k==='lad'?13:9.5;
+      x.fillStyle='#00000055';
+      x.beginPath(); x.ellipse(0,8,ss,ss*0.48,0,0,TAU); x.fill();
+      x.filter='none';
+      if(e.k==='boss') x.drawImage(SPR.boss,-22,-22,44,44);
+      else if(e.k==='lad') x.drawImage(SPR.lancer,-17,-17,34,34);
+      else if(e.k==='arc') x.drawImage(SPR.archer_enemy,-11,-15,22,30);
+      else x.drawImage(SPR.infantry,-11,-15,22,30);
+
+      if(e.k==='boss'){
+        x.fillStyle='#0f172add'; x.fillRect(-38,-36,76,14);
+        x.fillStyle='#fde047'; x.font='800 9px system-ui'; x.textAlign='center';
+        x.fillText(c.boss||'COMMANDER',0,-26);
+      }
+      if(e.hp<e.m){
+        const bw=e.k==='boss'?42:24;
+        x.fillStyle='#000c'; x.fillRect(-bw/2,-18,bw,3.8);
+        x.fillStyle=e.k==='boss'?'#dc2626':'#ef4444';
+        x.fillRect(-bw/2,-18,bw*cl(e.hp/e.m,0,1),3.8);
+      }
+      x.restore();
+    });
+
+    // enemy projectiles
+    P.forEach(p=>{
+      x.drawImage(SPR.fireball,p.x-6,p.y-6,12,12);
+    });
+
+    // arrows
+    A.forEach(a=>{
+      x.save(); x.translate(a.x,a.y); x.rotate(a.a);
+      x.drawImage(SPR.arrow,-10,-2.5,20,5);
+      x.restore();
+    });
+
+    // particles
+    F.forEach(p=>{
+      x.globalAlpha=cl(p.l/0.4,0,1);
+      x.fillStyle=p.c;
+      x.beginPath(); x.arc(p.x,p.y,p.r||2.4,0,TAU); x.fill();
+    });
+    x.globalAlpha=1;
+
+    // debris
+    Debris.forEach(d=>{
+      x.save();
+      x.translate(d.x,d.y); x.rotate(d.rot);
+      x.globalAlpha=cl(d.l/0.6,0,1);
+      x.fillStyle='#a16207';
+      x.fillRect(-2.5,-2.5,5,5);
+      x.restore();
+    });
+    x.globalAlpha=1;
+  }
+
+  // night vignette + torches
+  if(c.fx==='night' && active){
+    const r=x.createRadialGradient(gx,gy,55,gx,gy,340);
+    r.addColorStop(0,'#02061700');
+    r.addColorStop(0.55,'#02061799');
+    r.addColorStop(1,'#020617ee');
+    x.fillStyle=r; x.fillRect(0,0,W,H);
+    if(G.jat>0){
+      const j=x.createRadialGradient(G.jx,G.jy,8,G.jx,G.jy,120);
+      j.addColorStop(0,'#fbbf2455'); j.addColorStop(1,'#fbbf2400');
+      x.fillStyle=j; x.fillRect(0,0,W,H);
+    }
+    // wall torches
+    [[-82,-48],[82,-48]].forEach(t=>{
+      const tg=x.createRadialGradient(gx+t[0],gy+t[1],2,gx+t[0],gy+t[1],42);
+      tg.addColorStop(0,'#fbbf2499'); tg.addColorStop(1,'#fbbf2400');
+      x.fillStyle=tg; x.fillRect(gx+t[0]-42,gy+t[1]-42,84,84);
+    });
+  }
+
+  // mist
+  M.forEach(m=>{
+    x.fillStyle=`rgba(241,245,249,${m.a})`;
+    x.beginPath(); x.arc(m.x,m.y%H,m.r,0,TAU); x.fill();
+  });
+
+  // hit flash
+  if(G.flash>0){
+    x.fillStyle=`rgba(239,68,68,${G.flash*0.35})`;
+    x.fillRect(0,0,W,H);
+  }
+
+  x.restore();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INPUT
+// ═══════════════════════════════════════════════════════════════
+const pd=$('pad'), pk=$('puck');
+function pm(e){
+  const r=pd.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const mr=r.width/2-18;
+  const dx=e.clientX-cx, dy=e.clientY-cy;
+  const d=Math.hypot(dx,dy);
+  const k=d>mr?mr/d:1;
+  pk.style.transform=`translate(${dx*k}px,${dy*k}px)`;
+  const n=Math.min(d/mr,1);
+  if(n<0.14){ pad.x=pad.y=0; }
+  else {
+    const an=Math.atan2(dy,dx);
+    const a=(n-0.14)/0.86;
+    pad.x=Math.cos(an)*a; pad.y=Math.sin(an)*a;
+    G.aim=an;
+  }
+}
+pd.addEventListener('pointerdown',e=>{
+  e.preventDefault(); AE.init(); AE.resume();
+  pad.id=e.pointerId;
+  try{ pd.setPointerCapture(e.pointerId); }catch(_){}
+  pm(e);
+});
+pd.addEventListener('pointermove',e=>{ if(e.pointerId===pad.id) pm(e); });
+const pu=e=>{ if(e.pointerId===pad.id){ pad.id=null; pad.x=pad.y=0; pk.style.transform=''; } };
+pd.addEventListener('pointerup',pu);
+pd.addEventListener('pointercancel',pu);
+
+const bv=$('bv');
+bv.addEventListener('pointerdown',e=>{ e.preventDefault(); AE.init(); AE.resume(); G.hold=true; volley(); });
+['pointerup','pointercancel','pointerleave'].forEach(t=>bv.addEventListener(t,()=>G.hold=false));
+$('bj').addEventListener('pointerdown',e=>{ e.preventDefault(); AE.init(); AE.resume(); jatha(); });
+$('br').addEventListener('pointerdown',e=>{ e.preventDefault(); AE.init(); AE.resume(); rally(); });
+
+cv.addEventListener('pointerdown',e=>{
+  AE.init(); AE.resume();
+  if(G.m!=='play') return;
+  const r=cv.getBoundingClientRect();
+  G.aim=Math.atan2(
+    (e.clientY-r.top)/r.height*H-GY(),
+    (e.clientX-r.left)/r.width*W-W/2
+  );
+  volley();
+});
+
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); volley(); }
+  else if(e.code.startsWith('Shift')) jatha();
+  else if(e.code==='KeyR') rally();
+  else if(e.code==='Escape') pauseG();
+  const k={
+    ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0],
+    ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1]
+  }[e.code];
+  if(k){ pad.x=k[0]; pad.y=k[1]; G.aim=Math.atan2(k[1],k[0]); }
+});
+addEventListener('keyup',e=>{
+  if(/Arrow|Key[ASDW]/.test(e.code)){ pad.x=pad.y=0; }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN LOOP
+// ═══════════════════════════════════════════════════════════════
+let lt=performance.now();
+(function loop(n){
+  const dt=Math.min((n-lt)/1000,0.05);
+  lt=n;
+  upd(dt);
+  draw();
+  requestAnimationFrame(loop);
+})(lt);
+
+// bootstrap
+G.m='menu';
+sel=Math.min(S.done,CH.length-1);
+menu();
+unlockCheck();
+</script>
+</body>
+</html>
