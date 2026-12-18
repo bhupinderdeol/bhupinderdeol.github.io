@@ -1,0 +1,1101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horoscope Chart — Bhupinder Singh Deol</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel (display) & Inter (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-obsidian: #0b0e14;
+      --bg-panel: #121722;
+      --bg-cell: #171d2b;
+      --gold-primary: #d4af37;
+      --gold-soft: #f0d77d;
+      --gold-dim: rgba(212, 175, 55, 0.30);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #171e2e 0%, var(--bg-obsidian) 58%, #07090d 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .astro-card {
+      background: linear-gradient(180deg, rgba(23, 29, 43, 0.96) 0%, rgba(15, 20, 30, 0.98) 100%);
+      border: 1px solid var(--gold-dim);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(240, 215, 125, 0.14);
+    }
+
+    /* North Indian Diamond SVG interactivity */
+    .house-poly {
+      fill: rgba(23, 29, 43, 0.78);
+      stroke: rgba(212, 175, 55, 0.72);
+      stroke-width: 1.8;
+      cursor: pointer;
+      transition: fill 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+    }
+
+    .house-poly:hover {
+      fill: rgba(212, 175, 55, 0.18);
+      stroke: var(--gold-soft);
+    }
+
+    .house-poly.active {
+      fill: rgba(212, 175, 55, 0.30);
+      stroke: #fff0b3;
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.55));
+    }
+
+    /* South Indian 4x4 Squared Perimeter Grid */
+    .si-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(90px, auto));
+      gap: 6px;
+    }
+
+    .si-cell {
+      background: rgba(23, 29, 43, 0.92);
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      border-radius: 10px;
+      padding: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      width: 100%;
+    }
+
+    .si-cell:hover {
+      border-color: var(--gold-soft);
+      background: rgba(212, 175, 55, 0.14);
+    }
+
+    .si-cell.active {
+      border-color: #fff0b3;
+      background: rgba(212, 175, 55, 0.26);
+      box-shadow: 0 0 0 1px rgba(240, 215, 125, 0.55), 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .si-center {
+      grid-column: 2 / 4;
+      grid-row: 2 / 4;
+      background: radial-gradient(circle at center, rgba(212, 175, 55, 0.14), rgba(13, 17, 26, 0.96));
+      border: 1px dashed rgba(212, 175, 55, 0.6);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .ext-chip {
+      background: rgba(23, 29, 43, 0.94);
+      border: 1px solid rgba(212, 175, 55, 0.36);
+      border-radius: 8px;
+      padding: 6px 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+      width: 100%;
+    }
+
+    .ext-chip:hover,
+    .ext-chip.active {
+      border-color: #fff0b3;
+      background: rgba(212, 175, 55, 0.26);
+    }
+
+    .table-row-active {
+      background: rgba(212, 175, 55, 0.20) !important;
+      box-shadow: inset 3px 0 0 var(--gold-soft);
+    }
+
+    @media (max-width: 640px) {
+      .si-grid {
+        grid-template-rows: repeat(4, minmax(76px, auto));
+        gap: 4px;
+      }
+      .si-cell {
+        padding: 6px;
+      }
+      .si-center {
+        padding: 7px;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        color: #111827;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .astro-card {
+        background: #ffffff;
+        border: 1px solid #b45309;
+        box-shadow: none;
+      }
+      .si-cell, .si-center, .ext-chip {
+        background: #fffbeb;
+        border-color: #b45309;
+        color: #111827;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400/30 selection:text-amber-100">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-5 sm:space-y-6">
+
+    <!-- 1. Header Banner -->
+    <header class="astro-card rounded-2xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs font-medium tracking-wider uppercase">
+          <span>Dual Kundli &amp; 16-House Horoscope</span>
+        </div>
+        <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-wide text-amber-200">
+          Bhupinder Singh Deol
+        </h1>
+        <p class="text-sm sm:text-base text-slate-200">
+          DOB: <span class="text-amber-100 font-semibold">May 23, 1968</span> &bull;
+          Time: <span class="text-amber-100 font-semibold">01:05 AM IST</span> &bull;
+          Place: <span class="text-amber-100 font-semibold">New Mumbai (Naval HQ), Maharashtra, India</span>
+        </p>
+      </div>
+
+      <div class="no-print flex flex-wrap items-center gap-2">
+        <button id="toggleTableBtn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-100 text-sm font-medium transition cursor-pointer">
+          Hide Effect Table
+        </button>
+        <button id="clearSelectionBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-slate-200 text-sm font-medium transition cursor-pointer">
+          Reset Filters
+        </button>
+        <button id="printBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-slate-200 text-sm font-medium transition cursor-pointer">
+          Print Chart
+        </button>
+      </div>
+    </header>
+
+    <!-- Ephemeris Note -->
+    <div class="rounded-xl border border-amber-400/30 bg-amber-950/30 px-4 py-3 text-xs sm:text-sm text-amber-100/95 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <strong class="text-amber-300">Note:</strong>
+        Exact house cusps (Ascendant / Lagna degrees) and Moon/outer-planet longitudes require an ephemeris calculator for New Mumbai coordinates. Houses 1–12 are the classic natal chart; Houses 13–16 are extended harmonic slots.
+      </div>
+      <div id="activeSelectionBadge" class="shrink-0 px-3 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 font-semibold text-xs">
+        Selected: House 1 (Sun)
+      </div>
+    </div>
+
+    <!-- Synchronized Planet Filter Bar (Hardcoded Buttons) -->
+    <section class="no-print astro-card rounded-2xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-amber-300">
+          Planet Filter (Highlights Across Charts &amp; Tables)
+        </h2>
+        <span class="text-xs text-slate-400">English names</span>
+      </div>
+      <div id="planetFilterBar" class="flex flex-wrap gap-2">
+        <button type="button" data-planet="All" class="planet-btn px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer bg-amber-400 text-slate-950 border-amber-200">All</button>
+        <button type="button" data-planet="Sun" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Sun</button>
+        <button type="button" data-planet="Moon" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Moon</button>
+        <button type="button" data-planet="Mercury" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Mercury</button>
+        <button type="button" data-planet="Venus" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Venus</button>
+        <button type="button" data-planet="Mars" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Mars</button>
+        <button type="button" data-planet="Jupiter" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Jupiter</button>
+        <button type="button" data-planet="Saturn" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Saturn</button>
+        <button type="button" data-planet="Uranus" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Uranus</button>
+        <button type="button" data-planet="Neptune" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Neptune</button>
+        <button type="button" data-planet="Pluto" class="planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300">Pluto</button>
+      </div>
+    </section>
+
+    <!-- Dual Charts Grid -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+      <!-- 2. North Indian Diamond Kundli (100% Hardcoded SVG Labels) -->
+      <article class="astro-card rounded-2xl p-4 sm:p-6 flex flex-col">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-lg sm:text-xl font-semibold text-amber-200">
+              North Indian Diamond Kundli
+            </h2>
+            <p class="text-xs text-slate-400">Classic 12-house diamond &amp; diagonal geometry (all labels visible statically)</p>
+          </div>
+          <span class="shrink-0 text-xs px-2.5 py-1 rounded-md bg-slate-800 text-amber-300 border border-amber-400/30">12 Houses</span>
+        </div>
+
+        <div class="w-full max-w-[540px] mx-auto aspect-square">
+          <svg id="northIndianSvg" viewBox="0 0 600 600" class="w-full h-full select-none" role="img" aria-label="North Indian Diamond Kundli Chart">
+            <!-- Outer Frame -->
+            <rect x="12" y="12" width="576" height="576" rx="8" fill="#0e131d" stroke="#d4af37" stroke-width="2.6" />
+
+            <!-- 12 House Polygons -->
+            <polygon data-house="1" class="house-poly active" points="300,12 444,156 300,300 156,156" />
+            <polygon data-house="2" class="house-poly" points="12,12 300,12 156,156" />
+            <polygon data-house="3" class="house-poly" points="12,12 156,156 12,300" />
+            <polygon data-house="4" class="house-poly" points="156,156 300,300 156,444 12,300" />
+            <polygon data-house="5" class="house-poly" points="12,300 156,444 12,588" />
+            <polygon data-house="6" class="house-poly" points="156,444 300,588 12,588" />
+            <polygon data-house="7" class="house-poly" points="300,300 444,444 300,588 156,444" />
+            <polygon data-house="8" class="house-poly" points="444,444 588,588 300,588" />
+            <polygon data-house="9" class="house-poly" points="588,300 588,588 444,444" />
+            <polygon data-house="10" class="house-poly" points="444,156 588,300 444,444 300,300" />
+            <polygon data-house="11" class="house-poly" points="588,12 588,300 444,156" />
+            <polygon data-house="12" class="house-poly" points="300,12 588,12 444,156" />
+
+            <!-- Hardcoded Visible Labels inside every polygon (guaranteed mobile render) -->
+            <g pointer-events="none" text-anchor="middle" font-family="Inter, Arial, sans-serif">
+              <!-- H1 -->
+              <text x="300" y="138" fill="#f0d77d" font-size="14" font-weight="700">H1</text>
+              <text x="300" y="160" fill="#ffffff" font-size="16" font-weight="700">Sun</text>
+              <text x="300" y="179" fill="#cbd5e1" font-size="11.5">Self &amp; vitality</text>
+
+              <!-- H2 -->
+              <text x="156" y="48" fill="#f0d77d" font-size="13" font-weight="700">H2</text>
+              <text x="156" y="68" fill="#ffffff" font-size="14.5" font-weight="700">Mercury</text>
+              <text x="156" y="85" fill="#cbd5e1" font-size="10.5">Income &amp; speech</text>
+
+              <!-- H3 -->
+              <text x="64" y="142" fill="#f0d77d" font-size="13" font-weight="700">H3</text>
+              <text x="64" y="162" fill="#ffffff" font-size="14" font-weight="700">Mercury</text>
+              <text x="64" y="178" fill="#cbd5e1" font-size="10">Craft &amp; media</text>
+
+              <!-- H4 -->
+              <text x="156" y="282" fill="#f0d77d" font-size="14" font-weight="700">H4</text>
+              <text x="156" y="304" fill="#ffffff" font-size="16" font-weight="700">Moon</text>
+              <text x="156" y="323" fill="#cbd5e1" font-size="11.5">Home &amp; roots</text>
+
+              <!-- H5 -->
+              <text x="64" y="428" fill="#f0d77d" font-size="13" font-weight="700">H5</text>
+              <text x="64" y="448" fill="#ffffff" font-size="14" font-weight="700">Venus</text>
+              <text x="64" y="464" fill="#cbd5e1" font-size="10">Creativity</text>
+
+              <!-- H6 -->
+              <text x="156" y="526" fill="#f0d77d" font-size="13" font-weight="700">H6</text>
+              <text x="156" y="546" fill="#ffffff" font-size="14.5" font-weight="700">Mars</text>
+              <text x="156" y="563" fill="#cbd5e1" font-size="10.5">Routine &amp; drive</text>
+
+              <!-- H7 -->
+              <text x="300" y="428" fill="#f0d77d" font-size="14" font-weight="700">H7</text>
+              <text x="300" y="450" fill="#ffffff" font-size="16" font-weight="700">Jupiter</text>
+              <text x="300" y="469" fill="#cbd5e1" font-size="11.5">Partnerships</text>
+
+              <!-- H8 -->
+              <text x="444" y="526" fill="#f0d77d" font-size="13" font-weight="700">H8</text>
+              <text x="444" y="546" fill="#ffffff" font-size="14.5" font-weight="700">Saturn</text>
+              <text x="444" y="563" fill="#cbd5e1" font-size="10.5">Depth &amp; shared</text>
+
+              <!-- H9 -->
+              <text x="536" y="428" fill="#f0d77d" font-size="13" font-weight="700">H9</text>
+              <text x="536" y="448" fill="#ffffff" font-size="14" font-weight="700">Jupiter</text>
+              <text x="536" y="464" fill="#cbd5e1" font-size="10">Wisdom &amp; travel</text>
+
+              <!-- H10 -->
+              <text x="444" y="282" fill="#f0d77d" font-size="14" font-weight="700">H10</text>
+              <text x="444" y="304" fill="#ffffff" font-size="16" font-weight="700">Saturn</text>
+              <text x="444" y="323" fill="#cbd5e1" font-size="11.5">Career &amp; legacy</text>
+
+              <!-- H11 -->
+              <text x="536" y="142" fill="#f0d77d" font-size="13" font-weight="700">H11</text>
+              <text x="536" y="162" fill="#ffffff" font-size="14" font-weight="700">Uranus</text>
+              <text x="536" y="178" fill="#cbd5e1" font-size="10">Networks &amp; tech</text>
+
+              <!-- H12 -->
+              <text x="444" y="48" fill="#f0d77d" font-size="13" font-weight="700">H12</text>
+              <text x="444" y="68" fill="#ffffff" font-size="14.5" font-weight="700">Neptune</text>
+              <text x="444" y="85" fill="#cbd5e1" font-size="10.5">Solitude &amp; inner</text>
+            </g>
+          </svg>
+        </div>
+
+        <p class="mt-3 text-xs text-slate-400 text-center">
+          Tap any house in the diamond to highlight it across both charts and inspect details below.
+        </p>
+      </article>
+
+      <!-- 3. South Indian Squared Chart (100% Hardcoded HTML Cells) -->
+      <article class="astro-card rounded-2xl p-4 sm:p-6 flex flex-col">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-lg sm:text-xl font-semibold text-amber-200">
+              South Indian Squared Chart
+            </h2>
+            <p class="text-xs text-slate-400">4&times;4 perimeter layout with central harmonic Houses 13–16</p>
+          </div>
+          <span class="shrink-0 text-xs px-2.5 py-1 rounded-md bg-slate-800 text-amber-300 border border-amber-400/30">12 + 4 Ext.</span>
+        </div>
+
+        <div id="southIndianGrid" class="si-grid flex-1">
+          <!-- Row 1: H12, H1, H2, H3 -->
+          <button type="button" class="si-cell" data-house="12" style="grid-row:1; grid-column:1;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H12</span>
+              <span class="text-[11px] font-semibold text-white">Neptune</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Solitude &amp; inner</div>
+          </button>
+
+          <button type="button" class="si-cell active" data-house="1" style="grid-row:1; grid-column:2;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H1</span>
+              <span class="text-[11px] font-semibold text-white">Sun</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Self &amp; vitality</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="2" style="grid-row:1; grid-column:3;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H2</span>
+              <span class="text-[11px] font-semibold text-white">Mercury</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Income &amp; speech</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="3" style="grid-row:1; grid-column:4;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H3</span>
+              <span class="text-[11px] font-semibold text-white">Mercury</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Craft &amp; media</div>
+          </button>
+
+          <!-- Row 2 Sides: H11 (left), Center 2x2, H4 (right) -->
+          <button type="button" class="si-cell" data-house="11" style="grid-row:2; grid-column:1;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H11</span>
+              <span class="text-[11px] font-semibold text-white">Uranus</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Networks &amp; tech</div>
+          </button>
+
+          <!-- Center 2x2 Merged Block: Extended/Harmonic Houses 13-16 -->
+          <div class="si-center">
+            <div class="text-center mb-1">
+              <div class="font-display text-xs sm:text-sm font-semibold text-amber-300 tracking-wide">
+                Extended / Harmonic (13–16)
+              </div>
+              <div class="text-[10px] sm:text-[11px] text-slate-400">Tap any slot to inspect</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <button type="button" class="ext-chip" data-house="13">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-amber-200">H13</span>
+                  <span class="font-semibold text-white">Pluto</span>
+                </div>
+                <div class="text-[10px] text-slate-300 leading-tight">Archival legacy</div>
+              </button>
+              <button type="button" class="ext-chip" data-house="14">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-amber-200">H14</span>
+                  <span class="font-semibold text-white">Saturn</span>
+                </div>
+                <div class="text-[10px] text-slate-300 leading-tight">Systems resilience</div>
+              </button>
+              <button type="button" class="ext-chip" data-house="15">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-amber-200">H15</span>
+                  <span class="font-semibold text-white">Venus</span>
+                </div>
+                <div class="text-[10px] text-slate-300 leading-tight">Collective rhythm</div>
+              </button>
+              <button type="button" class="ext-chip" data-house="16">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-amber-200">H16</span>
+                  <span class="font-semibold text-white">Uranus</span>
+                </div>
+                <div class="text-[10px] text-slate-300 leading-tight">Frontier synthesis</div>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" class="si-cell" data-house="4" style="grid-row:2; grid-column:4;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H4</span>
+              <span class="text-[11px] font-semibold text-white">Moon</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Home &amp; roots</div>
+          </button>
+
+          <!-- Row 3 Sides: H10 (left), H5 (right) -->
+          <button type="button" class="si-cell" data-house="10" style="grid-row:3; grid-column:1;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H10</span>
+              <span class="text-[11px] font-semibold text-white">Saturn</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Career &amp; legacy</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="5" style="grid-row:3; grid-column:4;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H5</span>
+              <span class="text-[11px] font-semibold text-white">Venus</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Creativity &amp; play</div>
+          </button>
+
+          <!-- Row 4: H9, H8, H7, H6 -->
+          <button type="button" class="si-cell" data-house="9" style="grid-row:4; grid-column:1;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H9</span>
+              <span class="text-[11px] font-semibold text-white">Jupiter</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Wisdom &amp; travel</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="8" style="grid-row:4; grid-column:2;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H8</span>
+              <span class="text-[11px] font-semibold text-white">Saturn</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Depth &amp; shared</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="7" style="grid-row:4; grid-column:3;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H7</span>
+              <span class="text-[11px] font-semibold text-white">Jupiter</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Partnerships</div>
+          </button>
+
+          <button type="button" class="si-cell" data-house="6" style="grid-row:4; grid-column:4;">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="text-xs font-bold text-amber-300">H6</span>
+              <span class="text-[11px] font-semibold text-white">Mars</span>
+            </div>
+            <div class="text-[11px] text-slate-300 leading-tight mt-1">Routine &amp; drive</div>
+          </button>
+        </div>
+
+        <p class="mt-3 text-xs text-slate-400 text-center">
+          Outer 12 cells hold Houses 1–12; center 2&times;2 holds Extended/Harmonic Houses 13–16.
+        </p>
+      </article>
+    </section>
+
+    <!-- 4. Selected House Detail Card -->
+    <section id="inspectorCard" class="astro-card rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1">
+          <div id="inspectorLabel" class="text-xs uppercase tracking-wider text-amber-300 font-semibold">
+            House 1 &bull; Natal Core
+          </div>
+          <h3 id="inspectorTitle" class="font-display text-xl sm:text-2xl font-bold text-white">
+            Sun — Self, Physical Presence &amp; Approach
+          </h3>
+          <p id="inspectorEffect" class="text-sm text-slate-300">
+            Core identity, vitality, and a direct, analytical first impression.
+          </p>
+        </div>
+        <div id="inspectorTags" class="flex flex-wrap gap-2 shrink-0">
+          <span class="px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-200 border border-amber-400/35">Planet: Sun</span>
+          <span class="px-3 py-1 rounded-full text-xs font-medium bg-teal-500/15 text-teal-200 border border-teal-400/35">Direction: East</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Anytime Decision Compass -->
+    <section id="decisionCompass" class="astro-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-amber-200">
+            Anytime Decision Compass
+          </h2>
+          <p class="text-xs text-slate-400">
+            Pick an intent anytime to view favorable direction, fruit, watch-out, and practical caution
+          </p>
+        </div>
+        <div id="compassDirectionBadge" class="px-3 py-1 rounded-lg bg-teal-500/15 border border-teal-400/40 text-teal-200 text-xs font-semibold shrink-0">
+          Direction: East (Sun)
+        </div>
+      </div>
+
+      <div class="no-print flex flex-wrap gap-2" id="compassIntentButtons">
+        <button type="button" data-intent="clarity" class="compass-btn px-3.5 py-2 rounded-xl text-xs font-semibold border bg-amber-400 text-slate-950 border-amber-200 cursor-pointer transition">New Decision / Clarity</button>
+        <button type="button" data-intent="craft" class="compass-btn px-3.5 py-2 rounded-xl text-xs font-medium border bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300 cursor-pointer transition">Coding, Writing &amp; Deals</button>
+        <button type="button" data-intent="partnership" class="compass-btn px-3.5 py-2 rounded-xl text-xs font-medium border bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300 cursor-pointer transition">Alliances &amp; Study</button>
+        <button type="button" data-intent="endurance" class="compass-btn px-3.5 py-2 rounded-xl text-xs font-medium border bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300 cursor-pointer transition">Long Shifts &amp; Systems</button>
+        <button type="button" data-intent="recovery" class="compass-btn px-3.5 py-2 rounded-xl text-xs font-medium border bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300 cursor-pointer transition">Rest &amp; Reset</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+        <div class="rounded-xl bg-slate-900/80 border border-emerald-400/25 p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold">Fruit (Positive)</div>
+          <p id="compassFruit" class="text-slate-200 mt-1">Vitality, clear identity, natural leadership, confidence.</p>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-rose-400/25 p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-rose-300 font-semibold">Watch-Out (Negative)</div>
+          <p id="compassNegative" class="text-slate-200 mt-1">Ego clashes, impatience, overheating/burnout.</p>
+        </div>
+        <div class="rounded-xl bg-slate-900/80 border border-teal-400/25 p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-teal-300 font-semibold">Practical Caution</div>
+          <p id="compassCaution" class="text-slate-200 mt-1">Lead with calm clarity rather than pushing through fatigue.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Complete 16-House Effects Table (Hardcoded HTML) -->
+    <section id="effectTableSection" class="astro-card rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-amber-200">
+            16-House Planetary Effects Table
+          </h2>
+          <p class="text-xs text-slate-400">English planet names, house domains, and illustrative natal/harmonic effects</p>
+        </div>
+        <input
+          id="tableSearch"
+          type="search"
+          placeholder="Search planet, house, or theme..."
+          class="no-print w-full sm:w-72 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-amber-400/30 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-300"
+        />
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-amber-400/25">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-slate-900/95 text-amber-300 border-b border-amber-400/25">
+              <th class="py-3 px-4 font-semibold">House</th>
+              <th class="py-3 px-4 font-semibold">Domain / Theme</th>
+              <th class="py-3 px-4 font-semibold">Primary Planet</th>
+              <th class="py-3 px-4 font-semibold">Illustrative Effect</th>
+            </tr>
+          </thead>
+          <tbody id="effectTableBody" class="divide-y divide-slate-800/90">
+            <tr data-house="1" data-planet="Sun" class="effect-row table-row-active cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">1st (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Self, physical presence, approach</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Sun</td>
+              <td class="py-3 px-4 text-slate-300">Core identity, vitality, and a direct, analytical first impression.</td>
+            </tr>
+            <tr data-house="2" data-planet="Mercury" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">2nd (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Income, assets, speech values</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Mercury</td>
+              <td class="py-3 px-4 text-slate-300">Resourcefulness through writing, coding, negotiation, and practical problem-solving.</td>
+            </tr>
+            <tr data-house="3" data-planet="Mercury" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">3rd (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Local travel, siblings, media, short-form craft</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Mercury</td>
+              <td class="py-3 px-4 text-slate-300">Strong curiosity, rapid synthesis, and comfort building small tools or narratives.</td>
+            </tr>
+            <tr data-house="4" data-planet="Moon" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">4th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Home, roots, inner security, land</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Moon</td>
+              <td class="py-3 px-4 text-slate-300">Emotional anchor tied to family, sanctuary, and familiar surroundings.</td>
+            </tr>
+            <tr data-house="5" data-planet="Venus" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">5th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Creativity, games, romance, children</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Venus</td>
+              <td class="py-3 px-4 text-slate-300">Playful design instinct, aesthetic polish, and enjoyment of craft or performance.</td>
+            </tr>
+            <tr data-house="6" data-planet="Mars" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">6th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Daily routine, service, health habits</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Mars</td>
+              <td class="py-3 px-4 text-slate-300">High drive in structured work; benefits from pacing to avoid burnout.</td>
+            </tr>
+            <tr data-house="7" data-planet="Jupiter" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">7th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Partnerships, contracts, marriage</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Jupiter</td>
+              <td class="py-3 px-4 text-slate-300">Growth through principled alliances, mentoring, and mutual respect.</td>
+            </tr>
+            <tr data-house="8" data-planet="Saturn" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">8th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Shared resources, depth, transformation</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-4 text-slate-300">Cautious stewardship of joint obligations; resilience after pressure.</td>
+            </tr>
+            <tr data-house="9" data-planet="Jupiter" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">9th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Long-distance travel, philosophy, law</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Jupiter</td>
+              <td class="py-3 px-4 text-slate-300">Drawn to cross-cultural perspectives, higher study, and big-picture meaning.</td>
+            </tr>
+            <tr data-house="10" data-planet="Saturn" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">10th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Career, public standing, reputation</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-4 text-slate-300">Slow-burn authority earned through consistency, reliability, and discipline.</td>
+            </tr>
+            <tr data-house="11" data-planet="Uranus" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">11th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Networks, communities, long-term goals</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Uranus</td>
+              <td class="py-3 px-4 text-slate-300">Unconventional circles, tech-forward projects, and sudden pivots.</td>
+            </tr>
+            <tr data-house="12" data-planet="Neptune" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">12th (Natal)</td>
+              <td class="py-3 px-4 text-slate-200">Solitude, subconscious, foreign stays</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Neptune</td>
+              <td class="py-3 px-4 text-slate-300">Vivid inner life, quiet night-owl focus, and sensitivity to atmosphere.</td>
+            </tr>
+            <tr data-house="13" data-planet="Pluto" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">13th (Ext.)</td>
+              <td class="py-3 px-4 text-slate-200">Archival legacy &amp; craftsmanship</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Pluto</td>
+              <td class="py-3 px-4 text-slate-300">Deep reinvention of personal catalogs, codebases, or creative bodies of work.</td>
+            </tr>
+            <tr data-house="14" data-planet="Saturn" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">14th (Ext.)</td>
+              <td class="py-3 px-4 text-slate-200">Systems &amp; structural resilience</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-4 text-slate-300">Stress-testing foundations—favoring durable architecture over hype.</td>
+            </tr>
+            <tr data-house="15" data-planet="Venus" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">15th (Ext.)</td>
+              <td class="py-3 px-4 text-slate-200">Collective resonance &amp; rhythm</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Venus</td>
+              <td class="py-3 px-4 text-slate-300">Harmony between sound, timing, and audience engagement.</td>
+            </tr>
+            <tr data-house="16" data-planet="Uranus" class="effect-row cursor-pointer hover:bg-amber-500/10 transition">
+              <td class="py-3 px-4 font-semibold text-amber-200 whitespace-nowrap">16th (Ext.)</td>
+              <td class="py-3 px-4 text-slate-200">Frontier synthesis &amp; reinvention</td>
+              <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">Uranus</td>
+              <td class="py-3 px-4 text-slate-300">Experimental mashups bridging tradition with modern tools.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. Directions, Durations, Fruits, Negatives & Cautions Table (Hardcoded HTML) -->
+    <section id="referenceTableSection" class="astro-card rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="font-display text-lg sm:text-xl font-semibold text-amber-200">
+            Directions, Durations, Fruits, Negatives &amp; Cautions
+          </h2>
+          <p class="text-xs text-slate-400">
+            Vastu/Vedic directions, classical cycle durations, fruits (positives), negatives, and practical cautions
+          </p>
+        </div>
+
+        <div class="no-print flex flex-wrap items-center gap-2">
+          <select id="refDirectionFilter" aria-label="Filter by direction" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-amber-400/30 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-amber-300">
+            <option value="All">All Directions</option>
+            <option value="East">East</option>
+            <option value="North">North</option>
+            <option value="Northwest">Northwest</option>
+            <option value="Southeast">Southeast</option>
+            <option value="South">South</option>
+            <option value="Northeast">Northeast</option>
+            <option value="West">West</option>
+            <option value="Center">Center</option>
+          </select>
+          <input
+            id="refSearch"
+            type="search"
+            placeholder="Search fruits, cautions, durations..."
+            class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-amber-400/30 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-300"
+          />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-amber-400/25">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-900/95 text-amber-300 border-b border-amber-400/25">
+              <th class="py-3 px-3.5 font-semibold">House</th>
+              <th class="py-3 px-3.5 font-semibold">Planet</th>
+              <th class="py-3 px-3.5 font-semibold">Direction</th>
+              <th class="py-3 px-3.5 font-semibold">Duration / Cycle</th>
+              <th class="py-3 px-3.5 font-semibold">Positives (Fruits)</th>
+              <th class="py-3 px-3.5 font-semibold">Negatives</th>
+              <th class="py-3 px-3.5 font-semibold">Practical Caution</th>
+            </tr>
+          </thead>
+          <tbody id="referenceTableBody" class="divide-y divide-slate-800/90">
+            <tr data-house="1" data-planet="Sun" data-direction="East" class="ref-row table-row-active cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">1st (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Sun</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">East</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">6 yrs / 1 yr solar</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Vitality, clear identity, natural leadership, confidence.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Ego clashes, impatience, overheating/burnout.</td>
+              <td class="py-3 px-3.5 text-slate-200">Lead with calm clarity rather than pushing through fatigue.</td>
+            </tr>
+            <tr data-house="2" data-planet="Mercury" data-direction="North" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">2nd (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Mercury</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">North</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">17 yrs / ~1 yr inner</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Sharp speech, coding/writing value, financial cleverness.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Overthinking, scattered spending, nervous tension.</td>
+              <td class="py-3 px-3.5 text-slate-200">Put agreements and numbers in writing before committing.</td>
+            </tr>
+            <tr data-house="3" data-planet="Mercury" data-direction="North" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">3rd (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Mercury</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">North</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">17 yrs / ~3–4 wks pulse</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Curiosity, short-form craft, rapid prototyping, adaptability.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Too many unfinished side ideas, restlessness.</td>
+              <td class="py-3 px-3.5 text-slate-200">Finish one small deliverable before opening the next.</td>
+            </tr>
+            <tr data-house="4" data-planet="Moon" data-direction="Northwest" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">4th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Moon</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Northwest</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">10 yrs / 2.25 days sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Inner sanctuary, emotional intuition, comfort of home &amp; family.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Mood swings, nostalgia loops, disturbed sleep.</td>
+              <td class="py-3 px-3.5 text-slate-200">Protect quiet rest hours and keep the sleeping space cool and dark.</td>
+            </tr>
+            <tr data-house="5" data-planet="Venus" data-direction="Southeast" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">5th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Venus</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Southeast</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">20 yrs / ~1 mo sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Creativity, musical rhythm, game design flair, warmth.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Indulgence, chasing perfection in aesthetics.</td>
+              <td class="py-3 px-3.5 text-slate-200">Balance creative polish with practical shipping deadlines.</td>
+            </tr>
+            <tr data-house="6" data-planet="Mars" data-direction="South" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">6th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Mars</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">South</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">7 yrs / ~45 days sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Strong work drive, stamina in structured shifts, problem-solving.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Irritability, rushing tasks, minor strain or inflammation.</td>
+              <td class="py-3 px-3.5 text-slate-200">Pace physical effort and watch posture/joint recovery on long shifts.</td>
+            </tr>
+            <tr data-house="7" data-planet="Jupiter" data-direction="Northeast" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">7th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Jupiter</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Northeast</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">16 yrs / ~1 yr sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Principled partnerships, helpful mentors, fair contracts, wisdom.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Over-promising, trusting too quickly without verification.</td>
+              <td class="py-3 px-3.5 text-slate-200">Double-check fine print in collaborations, legal, or travel paperwork.</td>
+            </tr>
+            <tr data-house="8" data-planet="Saturn" data-direction="West" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">8th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">West</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">19 yrs / ~2.5 yrs sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Resilience under pressure, deep technical mastery, endurance.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Delays, heavy responsibility, brooding on worst-case scenarios.</td>
+              <td class="py-3 px-3.5 text-slate-200">Treat slowdowns as structural testing rather than personal setbacks.</td>
+            </tr>
+            <tr data-house="9" data-planet="Jupiter" data-direction="Northeast" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">9th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Jupiter</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Northeast</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">16 yrs / ~1 yr sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Cross-cultural perspective, fruitful long-distance travel, study.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Dogmatism, neglecting small logistics for big ideas.</td>
+              <td class="py-3 px-3.5 text-slate-200">Back up big travel or study plans with simple checklists.</td>
+            </tr>
+            <tr data-house="10" data-planet="Saturn" data-direction="West" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">10th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">West</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">19 yrs / ~2.5 yrs sign</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Slow-burn authority, reliable reputation, durable career output.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Rigidity, carrying others' burdens, slow recognition.</td>
+              <td class="py-3 px-3.5 text-slate-200">Document your wins visibly so quiet consistency gets noticed.</td>
+            </tr>
+            <tr data-house="11" data-planet="Uranus" data-direction="Northwest" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">11th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Uranus</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Northwest</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">~7 yrs transit</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Tech breakthroughs, unconventional networks, sudden pivots.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Erratic energy, dropping routines too abruptly.</td>
+              <td class="py-3 px-3.5 text-slate-200">Test radical changes in a sandbox before replacing what works.</td>
+            </tr>
+            <tr data-house="12" data-planet="Neptune" data-direction="West" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">12th (Natal)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Neptune</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">West</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">~14 yrs transit</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Deep imagination, night-owl focus, artistic/audio atmosphere.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Isolation, mental fog, escaping into endless browsing.</td>
+              <td class="py-3 px-3.5 text-slate-200">Anchor creative sessions with a clear end time and sunlight.</td>
+            </tr>
+            <tr data-house="13" data-planet="Pluto" data-direction="Center" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">13th (Ext.)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Pluto</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Center</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">Multi-year arc</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Archival legacy, deep mastery, authentic reinvention.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Over-engineering old projects or clinging to past cycles.</td>
+              <td class="py-3 px-3.5 text-slate-200">Prune legacy work periodically so only the strongest pieces stay live.</td>
+            </tr>
+            <tr data-house="14" data-planet="Saturn" data-direction="West" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">14th (Ext.)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Saturn</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">West</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">Multi-year arc</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Durable systems, stress-tested reliability, calm endurance.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Excessive caution, slow release velocity.</td>
+              <td class="py-3 px-3.5 text-slate-200">Ship small verified increments instead of waiting for total perfection.</td>
+            </tr>
+            <tr data-house="15" data-planet="Venus" data-direction="Southeast" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">15th (Ext.)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Venus</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Southeast</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">Multi-year arc</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Rhythmic resonance, aesthetic appeal, warm reception.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">People-pleasing or chasing trends over substance.</td>
+              <td class="py-3 px-3.5 text-slate-200">Keep your core voice intact while tuning timing to your audience.</td>
+            </tr>
+            <tr data-house="16" data-planet="Uranus" data-direction="Northwest" class="ref-row cursor-pointer hover:bg-amber-500/10 transition align-top">
+              <td class="py-3 px-3.5 font-semibold text-amber-200 whitespace-nowrap">16th (Ext.)</td>
+              <td class="py-3 px-3.5 font-semibold text-white whitespace-nowrap">Uranus</td>
+              <td class="py-3 px-3.5 text-teal-200 whitespace-nowrap">Northwest</td>
+              <td class="py-3 px-3.5 text-slate-300 whitespace-nowrap">Multi-year arc</td>
+              <td class="py-3 px-3.5 text-emerald-200/90">Original mashups, creative breakthroughs, future readiness.</td>
+              <td class="py-3 px-3.5 text-rose-200/90">Fragmented focus or premature abandonment of roots.</td>
+              <td class="py-3 px-3.5 text-slate-200">Anchor experimental builds to a clear real-world use case.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Safe, Null-Checked Interactive JavaScript -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const DETAILS = {
+          1:  { label: 'House 1 • Natal Core', planet: 'Sun', direction: 'East', title: 'Sun — Self, Physical Presence & Approach', effect: 'Core identity, vitality, and a direct, analytical first impression.', fruit: 'Vitality, clear identity, natural leadership, confidence.', negative: 'Ego clashes, impatience, overheating/burnout.', caution: 'Lead with calm clarity rather than pushing through fatigue.' },
+          2:  { label: 'House 2 • Natal Core', planet: 'Mercury', direction: 'North', title: 'Mercury — Income, Assets & Speech Values', effect: 'Resourcefulness through writing, coding, negotiation, and practical problem-solving.', fruit: 'Sharp speech, coding/writing value, financial cleverness.', negative: 'Overthinking, scattered spending, nervous tension.', caution: 'Put agreements and numbers in writing before committing.' },
+          3:  { label: 'House 3 • Natal Core', planet: 'Mercury', direction: 'North', title: 'Mercury — Local Travel, Media & Short-Form Craft', effect: 'Strong curiosity, rapid synthesis, and comfort building small tools or narratives.', fruit: 'Curiosity, short-form craft, rapid prototyping, adaptability.', negative: 'Too many unfinished side ideas, restlessness.', caution: 'Finish one small deliverable before opening the next.' },
+          4:  { label: 'House 4 • Natal Core', planet: 'Moon', direction: 'Northwest', title: 'Moon — Home, Roots & Inner Security', effect: 'Emotional anchor tied to family, sanctuary, and familiar surroundings.', fruit: 'Inner sanctuary, emotional intuition, comfort of home & family.', negative: 'Mood swings, nostalgia loops, disturbed sleep.', caution: 'Protect quiet rest hours and keep the sleeping space cool and dark.' },
+          5:  { label: 'House 5 • Natal Core', planet: 'Venus', direction: 'Southeast', title: 'Venus — Creativity, Games & Expression', effect: 'Playful design instinct, aesthetic polish, and enjoyment of craft or performance.', fruit: 'Creativity, musical rhythm, game design flair, warmth.', negative: 'Indulgence, chasing perfection in aesthetics.', caution: 'Balance creative polish with practical shipping deadlines.' },
+          6:  { label: 'House 6 • Natal Core', planet: 'Mars', direction: 'South', title: 'Mars — Daily Routine, Service & Health Habits', effect: 'High drive in structured work; benefits from pacing to avoid burnout.', fruit: 'Strong work drive, stamina in structured shifts, problem-solving.', negative: 'Irritability, rushing tasks, minor strain or inflammation.', caution: 'Pace physical effort and watch posture/joint recovery on long shifts.' },
+          7:  { label: 'House 7 • Natal Core', planet: 'Jupiter', direction: 'Northeast', title: 'Jupiter — Partnerships, Contracts & Marriage', effect: 'Growth through principled alliances, mentoring, and mutual respect.', fruit: 'Principled partnerships, helpful mentors, fair contracts, wisdom.', negative: 'Over-promising, trusting too quickly without verification.', caution: 'Double-check fine print in collaborations, legal, or travel paperwork.' },
+          8:  { label: 'House 8 • Natal Core', planet: 'Saturn', direction: 'West', title: 'Saturn — Shared Resources, Depth & Transformation', effect: 'Cautious stewardship of joint obligations; resilience after pressure.', fruit: 'Resilience under pressure, deep technical mastery, endurance.', negative: 'Delays, heavy responsibility, brooding on worst-case scenarios.', caution: 'Treat slowdowns as structural testing rather than personal setbacks.' },
+          9:  { label: 'House 9 • Natal Core', planet: 'Jupiter', direction: 'Northeast', title: 'Jupiter — Long-Distance Travel, Philosophy & Law', effect: 'Drawn to cross-cultural perspectives, higher study, and big-picture meaning.', fruit: 'Cross-cultural perspective, fruitful long-distance travel, study.', negative: 'Dogmatism, neglecting small logistics for big ideas.', caution: 'Back up big travel or study plans with simple checklists.' },
+          10: { label: 'House 10 • Natal Core', planet: 'Saturn', direction: 'West', title: 'Saturn — Career, Public Standing & Reputation', effect: 'Slow-burn authority earned through consistency, reliability, and discipline.', fruit: 'Slow-burn authority, reliable reputation, durable career output.', negative: 'Rigidity, carrying others\' burdens, slow recognition.', caution: 'Document your wins visibly so quiet consistency gets noticed.' },
+          11: { label: 'House 11 • Natal Core', planet: 'Uranus', direction: 'Northwest', title: 'Uranus — Networks, Communities & Long-Term Goals', effect: 'Unconventional circles, tech-forward projects, and sudden pivots.', fruit: 'Tech breakthroughs, unconventional networks, sudden pivots.', negative: 'Erratic energy, dropping routines too abruptly.', caution: 'Test radical changes in a sandbox before replacing what works.' },
+          12: { label: 'House 12 • Natal Core', planet: 'Neptune', direction: 'West', title: 'Neptune — Solitude, Subconscious & Foreign Stays', effect: 'Vivid inner life, quiet night-owl focus, and sensitivity to atmosphere.', fruit: 'Deep imagination, night-owl focus, artistic/audio atmosphere.', negative: 'Isolation, mental fog, escaping into endless browsing.', caution: 'Anchor creative sessions with a clear end time and sunlight.' },
+          13: { label: 'House 13 • Extended Harmonic', planet: 'Pluto', direction: 'Center', title: 'Pluto — Archival Legacy & Craftsmanship', effect: 'Deep reinvention of personal catalogs, codebases, or creative bodies of work.', fruit: 'Archival legacy, deep mastery, authentic reinvention.', negative: 'Over-engineering old projects or clinging to past cycles.', caution: 'Prune legacy work periodically so only the strongest pieces stay live.' },
+          14: { label: 'House 14 • Extended Harmonic', planet: 'Saturn', direction: 'West', title: 'Saturn — Systems & Structural Resilience', effect: 'Stress-testing foundations—favoring durable architecture over hype.', fruit: 'Durable systems, stress-tested reliability, calm endurance.', negative: 'Excessive caution, slow release velocity.', caution: 'Ship small verified increments instead of waiting for total perfection.' },
+          15: { label: 'House 15 • Extended Harmonic', planet: 'Venus', direction: 'Southeast', title: 'Venus — Collective Resonance & Rhythm', effect: 'Harmony between sound, timing, and audience engagement.', fruit: 'Rhythmic resonance, aesthetic appeal, warm reception.', negative: 'People-pleasing or chasing trends over substance.', caution: 'Keep your core voice intact while tuning timing to your audience.' },
+          16: { label: 'House 16 • Extended Harmonic', planet: 'Uranus', direction: 'Northwest', title: 'Uranus — Frontier Synthesis & Reinvention', effect: 'Experimental mashups bridging tradition with modern tools.', fruit: 'Original mashups, creative breakthroughs, future readiness.', negative: 'Fragmented focus or premature abandonment of roots.', caution: 'Anchor experimental builds to a clear real-world use case.' }
+        };
+
+        const COMPASS_MAP = {
+          clarity: 1,
+          craft: 2,
+          partnership: 7,
+          endurance: 10,
+          recovery: 4
+        };
+
+        let selectedHouse = 1;
+        let selectedPlanet = 'All';
+
+        const badgeEl = document.getElementById('activeSelectionBadge');
+        const inspectorLabel = document.getElementById('inspectorLabel');
+        const inspectorTitle = document.getElementById('inspectorTitle');
+        const inspectorEffect = document.getElementById('inspectorEffect');
+        const inspectorTags = document.getElementById('inspectorTags');
+        const compassBadge = document.getElementById('compassDirectionBadge');
+        const compassFruit = document.getElementById('compassFruit');
+        const compassNegative = document.getElementById('compassNegative');
+        const compassCaution = document.getElementById('compassCaution');
+        const tableSearch = document.getElementById('tableSearch');
+        const refDirectionFilter = document.getElementById('refDirectionFilter');
+        const refSearch = document.getElementById('refSearch');
+
+        function applyFiltersAndHighlight() {
+          const info = DETAILS[selectedHouse] || DETAILS[1];
+          const q1 = tableSearch ? tableSearch.value.trim().toLowerCase() : '';
+          const q2 = refSearch ? refSearch.value.trim().toLowerCase() : '';
+          const dirVal = refDirectionFilter ? refDirectionFilter.value : 'All';
+
+          // Update Inspector & Badge
+          if (badgeEl) badgeEl.textContent = `Selected: House ${selectedHouse} (${info.planet})`;
+          if (inspectorLabel) inspectorLabel.textContent = info.label;
+          if (inspectorTitle) inspectorTitle.textContent = info.title;
+          if (inspectorEffect) inspectorEffect.textContent = info.effect;
+          if (inspectorTags) {
+            inspectorTags.innerHTML =
+              `<span class="px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-200 border border-amber-400/35">Planet: ${info.planet}</span>` +
+              `<span class="px-3 py-1 rounded-full text-xs font-medium bg-teal-500/15 text-teal-200 border border-teal-400/35">Direction: ${info.direction}</span>`;
+          }
+
+          // Update Anytime Decision Compass
+          if (compassBadge) compassBadge.textContent = `Direction: ${info.direction} (${info.planet})`;
+          if (compassFruit) compassFruit.textContent = info.fruit;
+          if (compassNegative) compassNegative.textContent = info.negative;
+          if (compassCaution) compassCaution.textContent = info.caution;
+
+          // Highlight North Indian SVG polygons
+          document.querySelectorAll('#northIndianSvg .house-poly').forEach((poly) => {
+            const num = Number(poly.dataset.house);
+            const h = DETAILS[num];
+            const isMatch = num === selectedHouse || (selectedPlanet !== 'All' && h && h.planet === selectedPlanet);
+            poly.classList.toggle('active', isMatch);
+          });
+
+          // Highlight South Indian cells & center chips
+          document.querySelectorAll('#southIndianGrid [data-house]').forEach((el) => {
+            const num = Number(el.dataset.house);
+            const h = DETAILS[num];
+            const isMatch = num === selectedHouse || (selectedPlanet !== 'All' && h && h.planet === selectedPlanet);
+            el.classList.toggle('active', isMatch);
+          });
+
+          // Filter & highlight 16-House Effects Table
+          document.querySelectorAll('#effectTableBody tr.effect-row').forEach((tr) => {
+            const num = Number(tr.dataset.house);
+            const planet = tr.dataset.planet || '';
+            const text = tr.textContent.toLowerCase();
+            const show = (selectedPlanet === 'All' || planet === selectedPlanet) && (!q1 || text.includes(q1));
+            tr.style.display = show ? '' : 'none';
+            tr.classList.toggle('table-row-active', num === selectedHouse);
+          });
+
+          // Filter & highlight Directions/Durations/Cautions Table
+          document.querySelectorAll('#referenceTableBody tr.ref-row').forEach((tr) => {
+            const num = Number(tr.dataset.house);
+            const planet = tr.dataset.planet || '';
+            const dir = tr.dataset.direction || '';
+            const text = tr.textContent.toLowerCase();
+            const show =
+              (selectedPlanet === 'All' || planet === selectedPlanet) &&
+              (dirVal === 'All' || dir === dirVal) &&
+              (!q2 || text.includes(q2));
+            tr.style.display = show ? '' : 'none';
+            tr.classList.toggle('table-row-active', num === selectedHouse);
+          });
+
+          // Highlight Planet filter buttons
+          document.querySelectorAll('#planetFilterBar .planet-btn').forEach((btn) => {
+            const active = btn.dataset.planet === selectedPlanet;
+            btn.className = active
+              ? 'planet-btn px-3 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer bg-amber-400 text-slate-950 border-amber-200'
+              : 'planet-btn px-3 py-2 rounded-lg text-xs font-medium border transition cursor-pointer bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300';
+          });
+
+          // Highlight Compass intent buttons
+          document.querySelectorAll('#compassIntentButtons .compass-btn').forEach((btn) => {
+            const active = COMPASS_MAP[btn.dataset.intent] === selectedHouse;
+            btn.className = active
+              ? 'compass-btn px-3.5 py-2 rounded-xl text-xs font-semibold border bg-amber-400 text-slate-950 border-amber-200 cursor-pointer transition'
+              : 'compass-btn px-3.5 py-2 rounded-xl text-xs font-medium border bg-slate-900/90 text-slate-200 border-amber-400/30 hover:border-amber-300 cursor-pointer transition';
+          });
+        }
+
+        // Bind North Indian SVG clicks
+        document.querySelectorAll('#northIndianSvg .house-poly').forEach((poly) => {
+          poly.addEventListener('click', () => {
+            selectedHouse = Number(poly.dataset.house) || 1;
+            applyFiltersAndHighlight();
+          });
+        });
+
+        // Bind South Indian grid & center chip clicks
+        document.querySelectorAll('#southIndianGrid [data-house]').forEach((el) => {
+          el.addEventListener('click', () => {
+            selectedHouse = Number(el.dataset.house) || 1;
+            applyFiltersAndHighlight();
+          });
+        });
+
+        // Bind Table row clicks
+        document.querySelectorAll('#effectTableBody tr.effect-row, #referenceTableBody tr.ref-row').forEach((tr) => {
+          tr.addEventListener('click', () => {
+            selectedHouse = Number(tr.dataset.house) || 1;
+            applyFiltersAndHighlight();
+          });
+        });
+
+        // Bind Planet filter buttons
+        document.querySelectorAll('#planetFilterBar .planet-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedPlanet = btn.dataset.planet || 'All';
+            if (selectedPlanet !== 'All') {
+              const first = Object.entries(DETAILS).find(([, d]) => d.planet === selectedPlanet);
+              if (first) selectedHouse = Number(first[0]);
+            }
+            applyFiltersAndHighlight();
+          });
+        });
+
+        // Bind Compass buttons
+        document.querySelectorAll('#compassIntentButtons .compass-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const h = COMPASS_MAP[btn.dataset.intent];
+            if (h) {
+              selectedHouse = h;
+              applyFiltersAndHighlight();
+            }
+          });
+        });
+
+        // Bind Search & Direction filter
+        if (tableSearch) tableSearch.addEventListener('input', applyFiltersAndHighlight);
+        if (refSearch) refSearch.addEventListener('input', applyFiltersAndHighlight);
+        if (refDirectionFilter) refDirectionFilter.addEventListener('change', applyFiltersAndHighlight);
+
+        // Bind Header controls
+        const toggleBtn = document.getElementById('toggleTableBtn');
+        const effectSection = document.getElementById('effectTableSection');
+        if (toggleBtn && effectSection) {
+          toggleBtn.addEventListener('click', () => {
+            const hidden = effectSection.classList.toggle('hidden');
+            toggleBtn.textContent = hidden ? 'Show Effect Table' : 'Hide Effect Table';
+          });
+        }
+
+        const clearBtn = document.getElementById('clearSelectionBtn');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            selectedPlanet = 'All';
+            selectedHouse = 1;
+            if (tableSearch) tableSearch.value = '';
+            if (refSearch) refSearch.value = '';
+            if (refDirectionFilter) refDirectionFilter.value = 'All';
+            applyFiltersAndHighlight();
+          });
+        }
+
+        const printBtn = document.getElementById('printBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', () => window.print());
+        }
+
+        applyFiltersAndHighlight();
+      } catch (err) {
+        console.error('Horoscope interactivity error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
