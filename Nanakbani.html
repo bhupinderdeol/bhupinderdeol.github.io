@@ -1,0 +1,1100 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guru Nanak Dev Ji — Chronological Bani in Sri Guru Granth Sahib Ji (Mehla 1)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display, Inter, Noto Sans Gurmukhi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              DEFAULT: '#0f2042',
+              dark: '#09142a',
+              light: '#1c325e',
+            },
+            gold: {
+              DEFAULT: '#c9a24b',
+              light: '#e2c478',
+              pale: '#f5ebd1',
+            },
+            parchment: '#fdf8ee',
+            borderWarm: '#e3d7c0',
+            slateInk: '#1e2633',
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            gurmukhi: ['"Noto Sans Gurmukhi"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --content-scale: 1;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #fdf8ee;
+      color: #1e2633;
+      overflow: hidden;
+    }
+
+    /* Subtle manuscript scrollbars */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(201, 162, 75, 0.38);
+      border-radius: 9999px;
+    }
+    .custom-scroll:hover::-webkit-scrollbar-thumb {
+      background-color: rgba(201, 162, 75, 0.72);
+    }
+
+    /* Dynamic font scaling in right content frame */
+    .scalable-text {
+      font-size: calc(1rem * var(--content-scale));
+      line-height: 1.75;
+    }
+    .scalable-gurmukhi {
+      font-size: calc(1.35rem * var(--content-scale));
+      line-height: 1.85;
+    }
+    .scalable-title {
+      font-size: calc(1.85rem * var(--content-scale));
+      line-height: 1.25;
+    }
+
+    /* Smooth view transitions */
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .fade-in-panel {
+      animation: fadeSlideIn 0.28s ease-out forwards;
+    }
+
+    /* Vertical timeline connector */
+    .timeline-connector {
+      width: 2px;
+      height: 26px;
+      background: linear-gradient(to bottom, #c9a24b, #0f2042);
+      margin: 0 auto;
+      position: relative;
+    }
+    .timeline-connector::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 7px solid #0f2042;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+  <!-- App Shell: Full-viewport 2-Frame Layout -->
+  <div class="flex h-screen w-screen overflow-hidden relative">
+    <!-- Mobile Backdrop Overlay -->
+    <div
+      id="mobile-backdrop"
+      class="fixed inset-0 bg-black/55 z-30 hidden lg:hidden transition-opacity"
+      onclick="toggleSidebar(false)"
+    ></div>
+
+    <!-- LEFT FRAME: Royal Navy Navigation Sidebar -->
+    <aside
+      id="sidebar"
+      class="fixed lg:static inset-y-0 left-0 z-40 w-[86vw] max-w-[340px] lg:w-[325px] xl:w-[360px] flex-shrink-0 bg-navy text-white flex flex-col border-r border-gold/30 shadow-2xl lg:shadow-none transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out"
+    >
+      <!-- Sidebar Header -->
+      <div class="p-5 pb-4 border-b border-white/10 bg-navy-dark/70 flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-gurmukhi text-gold text-2xl font-bold leading-none" aria-hidden="true">ੴ</span>
+            <h1 class="font-serif text-lg sm:text-xl font-bold tracking-wide text-white leading-tight">
+              Guru Nanak Dev Ji
+            </h1>
+          </div>
+          <p class="text-[11px] text-gold-light/90 mt-1.5 leading-relaxed">
+            Chronological Bani in SGGS Ji &bull; Mehla 1 (1469–1539 CE)
+          </p>
+        </div>
+        <!-- Close button on mobile -->
+        <button
+          type="button"
+          onclick="toggleSidebar(false)"
+          class="lg:hidden p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition"
+          aria-label="Close navigation menu"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Search Filter & Overview Button -->
+      <div class="p-3.5 border-b border-white/10 space-y-2.5">
+        <div class="relative">
+          <svg
+            class="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Filter era, Bani, Raga, Ang..."
+            oninput="filterNav(this.value)"
+            class="w-full bg-white/10 border border-white/15 rounded-lg pl-9 pr-8 py-2 text-sm text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-gold/60 focus:border-gold transition"
+          />
+          <button
+            id="clear-search"
+            type="button"
+            onclick="clearSearch()"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-white/50 hover:text-white text-xs px-1"
+            title="Clear search"
+          >
+            ✕
+          </button>
+        </div>
+
+        <button
+          id="nav-overview-btn"
+          type="button"
+          onclick="showOverview()"
+          class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold transition border border-gold bg-gold text-navy-dark hover:bg-gold-light shadow-sm"
+        >
+          <span>⏳</span>
+          <span>Chronological Flowchart (Home)</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Grouped Navigation List -->
+      <nav
+        id="nav-list"
+        class="flex-1 overflow-y-auto custom-scroll p-3 space-y-4"
+        aria-label="Chronological Bani Navigation"
+      >
+        <!-- Populated dynamically via JS -->
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 text-center text-[11px] text-white/50 border-t border-white/10 bg-navy-dark/50">
+        16 Chronological Entries &bull; 5 Life Eras &bull; Ascending Order
+      </div>
+    </aside>
+
+    <!-- RIGHT FRAME: Warm Parchment Dynamic Content Pane -->
+    <div class="flex-1 flex flex-col min-w-0 h-screen bg-parchment">
+      <!-- Header Controls -->
+      <header class="flex-shrink-0 bg-white border-b border-borderWarm px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 shadow-sm z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Mobile Hamburger -->
+          <button
+            type="button"
+            onclick="toggleSidebar(true)"
+            class="lg:hidden p-2 -ml-1 rounded-lg text-navy hover:bg-parchment border border-borderWarm transition flex-shrink-0"
+            aria-label="Open navigation menu"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div class="min-w-0">
+            <p id="header-kicker" class="text-[11px] font-semibold uppercase tracking-widest text-gold truncate">
+              Ascending Timeline &bull; c. 1469–1539 CE
+            </p>
+            <h2 id="header-title" class="font-serif text-base sm:text-lg font-bold text-navy truncate">
+              Guru Nanak Dev Ji — Chronological Bani
+            </h2>
+          </div>
+        </div>
+
+        <!-- Font Scaling Controls (A- / A+) -->
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <span class="hidden sm:inline text-xs text-slateInk/60 mr-1">Text:</span>
+          <button
+            type="button"
+            onclick="adjustFontSize(-0.1)"
+            class="px-2.5 py-1.5 rounded-lg border border-borderWarm bg-parchment hover:bg-gold-pale text-navy font-semibold text-xs sm:text-sm transition"
+            title="Decrease font size"
+            aria-label="Decrease font size"
+          >
+            A-
+          </button>
+          <button
+            type="button"
+            onclick="resetFontSize()"
+            class="px-2 py-1.5 rounded-lg border border-transparent hover:border-borderWarm text-slateInk/70 text-xs font-medium transition hidden sm:inline"
+            title="Reset font size"
+          >
+            100%
+          </button>
+          <button
+            type="button"
+            onclick="adjustFontSize(0.1)"
+            class="px-2.5 py-1.5 rounded-lg border border-borderWarm bg-parchment hover:bg-gold-pale text-navy font-semibold text-xs sm:text-sm transition"
+            title="Increase font size"
+            aria-label="Increase font size"
+          >
+            A+
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Content Pane -->
+      <main id="content-pane" class="flex-1 overflow-y-auto custom-scroll px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
+        <div id="content-inner" class="max-w-4xl mx-auto">
+          <!-- Dynamically rendered Overview Timeline Flowchart or Entry View -->
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Chronological Dataset of Guru Nanak Dev Ji's Bani (Mehla 1)
+     * Ordered strictly in ascending chronological sequence across 5 life eras.
+     */
+    const CHRONO_ENTRIES = [
+      // ERA 1: Early Life & Sultanpur Lodhi (c. 1469–1499 CE)
+      {
+        id: 'patti-likhi',
+        num: 1,
+        era: 'Era 1: Early Life & Sultanpur Lodhi (c. 1469–1499 CE)',
+        shortEra: 'Era 1 • c. 1469–1499 CE',
+        label: '1. Patti Likhi',
+        title: 'Patti Likhi — The Alphabet of Spiritual Wisdom',
+        raga: 'Raag Asa',
+        ang: 'Ang 432',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ਸਸੈ ਸੋਇ ਸ੍ਰਿਸਟਿ ਜਿਨਿ ਸਾਜੀ ਸਭਨਾ ਸਾਹਿਬੁ ਏਕੁ ਭਇਆ ॥',
+        translit: 'Sasai Soe Srisat Jin Saajee Sabhnaa Saahib Ek Bhaiaa.',
+        meaning: 'Sassa: He who created the universe is the One Master of all.',
+        context:
+          'According to Sikh Janamsakhi tradition, young Guru Nanak amazed his schoolteacher (Pandit Gopal) by turning the 35-letter Gurmukhi alphabet into a profound spiritual poem. Because the composition draws directly from elementary classroom instruction, tradition places its origin in his earliest years at Talwandi (Nankana Sahib), though it would later be refined and preserved in writing at Kartarpur.',
+        themes: ['Gurmukhi Acrostic', 'Creator as Sole Doer', 'Spiritual Literacy', 'Childhood Wisdom', 'Humility']
+      },
+      {
+        id: 'vei-river-hymns',
+        num: 2,
+        era: 'Era 1: Early Life & Sultanpur Lodhi (c. 1469–1499 CE)',
+        shortEra: 'Era 1 • c. 1469–1499 CE',
+        label: '2. Early Revelatory Hymns',
+        title: 'Early Revelatory & Foundation Hymns (Vei River Era)',
+        raga: 'Non-Raga & Early Raag Asa / Siri Raag',
+        ang: 'Ang 1 (Mool Mantar context) & Early Shabads',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ੴ ਸਤਿ ਨਾਮੁ ਕਰਤਾ ਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ ਅਕਾਲ ਮੂਰਤਿ ਅਜੂਨੀ ਸੈਭੰ ਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
+        translit: 'Ik Oankaar Sat Naam Kartaa Purakh Nirbhau Nirvair Akaal Moorat Ajoonee Saibhang Gur Prasaad.',
+        meaning: 'One Universal Creator God, Truth is the Name, Creative Being, Without Fear, Without Hatred, Timeless Form, Beyond Birth and Death, Self-Existent, realized by the Guru’s Grace.',
+        context:
+          'During his years working as storekeeper (Modi) in Sultanpur Lodhi, Guru Nanak experienced the transformative spiritual awakening at the Kali Bein (Vei River). Janamsakhi accounts describe him emerging with the proclamation “Na ko Hindu, na ko Musalman” and the core revelatory vision that crystallized into the Mool Mantar and early foundational Shabads launching his missionary travels (Udasis).',
+        themes: ['Kali Bein Awakening', 'Ik Oankaar', 'Universal Humanity', 'Sultanpur Lodhi', 'Divine Mission']
+      },
+
+      // ERA 2: First Udasi — East & South (c. 1500–1506 CE)
+      {
+        id: 'aarti',
+        num: 3,
+        era: 'Era 2: First Udasi — East & South (c. 1500–1506 CE)',
+        shortEra: 'Era 2 • c. 1500–1506 CE',
+        label: '3. Aarti (Puri)',
+        title: 'Aarti — The Cosmic Worship of Creation',
+        raga: 'Raag Dhanasari',
+        ang: 'Ang 13 / 663',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ਗਗਨ ਮੈ ਥਾਲੁ ਰਵਿ ਚੰਦੁ ਦੀਪਕ ਬਨੇ ਤਾਰਿਕਾ ਮੰਡਲ ਜਨਕ ਮੋਤੀ ॥',
+        translit: 'Gagan Mai Thaal Rav Chand Deepak Bane Taarikaa Mandal Janak Motee.',
+        meaning: 'Upon the platter of the sky, the sun and moon are the lamps; the constellations of stars are the pearls.',
+        context:
+          'Traditional accounts place the composition of Aarti during Guru Nanak’s visit to the Jagannath Temple in Puri (Odisha) on the eastern leg of his First Udasi. Stepping outside a formal ritual lamp ceremony, the Guru sang that the entire universe—sky, sun, moon, stars, winds, and forests—is already performing eternal worship before the Formless Creator.',
+        themes: ['Jagannath Puri', 'Cosmic Worship', 'Beyond Rituals', 'Nature as Temple', 'Devotional Awe']
+      },
+      {
+        id: 'dakhni-oankar',
+        num: 4,
+        era: 'Era 2: First Udasi — East & South (c. 1500–1506 CE)',
+        shortEra: 'Era 2 • c. 1500–1506 CE',
+        label: '4. Dakhni Oankar',
+        title: 'Dakhni Oankar — Discourse on the Supreme One',
+        raga: 'Raag Ramkali',
+        ang: 'Ang 929',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ਓਅੰਕਾਰਿ ਬ੍ਰਹਮਾ ਉਤਪਤਿ ॥ ਓਅੰਕਾਰੁ ਕੀਆ ਜਿਨਿ ਚਿਤਿ ॥',
+        translit: 'Oankaar Brahmaa Utpat. Oankaar Keeaa Jin Chit.',
+        meaning: 'From Oankaar (the One Creator) Brahma came into being; Oankaar fashioned the mind and consciousness.',
+        context:
+          'The title “Dakhni” literally signifies “Southern” (referring either to the southern musical mode of Raag Ramkali or the southern setting of the dialogue). Sikh tradition links this 54-stanza acrostic discourse to Guru Nanak’s conversation with a learned Pandit at Onkareshwar on the Narmada River during his southward journey.',
+        themes: ['Oankaar (Oneness)', 'Onkareshwar Dialogue', 'True Scholarship', 'Gurmukhi Script', 'Inner Wisdom']
+      },
+      {
+        id: 'early-asa-majh',
+        num: 5,
+        era: 'Era 2: First Udasi — East & South (c. 1500–1506 CE)',
+        shortEra: 'Era 2 • c. 1500–1506 CE',
+        label: '5. Early Asa & Majh Shabads',
+        title: 'Early Asa & Majh Shabads — Missionary Hymns',
+        raga: 'Raag Asa & Raag Majh',
+        ang: 'Ang 347+ & 137+',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਆਖਾ ਜੀਵਾ ਵਿਸਰੈ ਮਰਿ ਜਾਉ ॥',
+        translit: 'Aakhaa Jeevaa Visarai Mar Jaau.',
+        meaning: 'Chanting it, I live; forgetting it, I die.',
+        context:
+          'Because Sri Guru Granth Sahib Ji arranges hymns by musical Raga rather than diary date, individual short Shabads in Raag Asa and Raag Majh cannot be assigned to a single calendar year. Scholars note that many of these concise, direct dialogues on hypocrisy, true pilgrimage, and remembrance of Naam reflect the active missionary preaching of Guru Nanak’s early travels.',
+        themes: ['Missionary Preaching', 'Remembrance of Naam', 'Critique of Rituals', 'Raag Asa', 'Raag Majh']
+      },
+
+      // ERA 3: Second Udasi — North & Himalayas (c. 1506–1510 CE)
+      {
+        id: 'sidh-gosht',
+        num: 6,
+        era: 'Era 3: Second Udasi — North & Himalayas (c. 1506–1510 CE)',
+        shortEra: 'Era 3 • c. 1506–1510 CE',
+        label: '6. Sidh Gosht',
+        title: 'Sidh Gosht — Dialogue with the Siddha Yogis',
+        raga: 'Raag Ramkali',
+        ang: 'Ang 938',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ਸਿਧ ਸਭਾ ਕਰਿ ਆਸਣਿ ਬੈਠੇ ਸੰਤ ਸਭਾ ਜੈਕਾਰੋ ॥',
+        translit: 'Sidh Sabhaa Kar Aasan Baithe Sant Sabhaa Jaikaaro.',
+        meaning: 'The assembly of Siddhas sat in their yogic postures; I offer salutations to the congregation of Saints.',
+        context:
+          'This 73-stanza philosophical masterpiece records Guru Nanak’s celebrated debate with Nath Yogis (Siddhas). Historians debate the exact occasion—early Janamsakhis place it at Mount Sumeru during the northern Himalayan Udasi (c. 1506–1510 CE), while Bhai Gurdas links it to Achal Batala (c. 1530s) during the later Kartarpur years. Either way, its core message defines the Shabad as Guru and teaches living untouched in the world like a lotus in water.',
+        themes: ['Shabad as Guru', 'Lotus Metaphor', 'Mount Sumeru / Achal Batala', 'Active Spirituality', 'Interfaith Dialogue']
+      },
+
+      // ERA 4: Third Udasi — West & Middle East (c. 1511–1521 CE)
+      {
+        id: 'babarvani',
+        num: 7,
+        era: 'Era 4: Third Udasi — West & Middle East (c. 1511–1521 CE)',
+        shortEra: 'Era 4 • c. 1511–1521 CE',
+        label: '7. Babarvani (4 Hymns)',
+        title: 'Babarvani — Eyewitness Hymns of Babur’s Invasions',
+        raga: 'Raag Asa & Raag Tilang',
+        ang: 'Angs 360, 417, 722',
+        confidence: 'Firm Historical Anchor',
+        confidenceType: 'firm',
+        gurmukhi: 'ਏਤੀ ਮਾਰ ਪਈ ਕਰਲਾਣੇ ਤੈਂ ਕੀ ਦਰਦੁ ਨ ਆਇਆ ॥',
+        translit: 'Etee Maar Paee Karlaane Tai Kee Dard Na Aaiaa.',
+        meaning: 'So much suffering and crying out—did You not feel compassion, O Lord?',
+        context:
+          'Babarvani is the single most firmly datable group of compositions in Guru Nanak Dev Ji’s entire corpus. These four hymns (three in Raag Asa and one in Raag Tilang) directly reference the historical invasions of northern India by the Mughal emperor Babur between 1520 and 1526 CE—including the sack of Saidpur (Eminabad). Guru Nanak fearlessly condemns both the invading army’s cruelty and the corrupt local rulers’ failure to protect their people.',
+        themes: ['1520–1526 Historical Anchor', 'Human Rights', 'Speaking Truth to Power', 'Compassion', 'Saidpur Witness']
+      },
+      {
+        id: 'mecca-baghdad',
+        num: 8,
+        era: 'Era 4: Third Udasi — West & Middle East (c. 1511–1521 CE)',
+        shortEra: 'Era 4 • c. 1511–1521 CE',
+        label: '8. Mecca & Baghdad Reflections',
+        title: 'Mecca & Baghdad Era Reflections',
+        raga: 'Raag Tilang, Raag Siri & Raag Asa',
+        ang: 'Ang 721+ (Tilang) & Associated Verses',
+        confidence: 'Traditional Association',
+        confidenceType: 'traditional',
+        gurmukhi: 'ਤੂ ਸੁਲਤਾਨੁ ਕਹਾ ਹਉ ਮੀਆ ਤੇਰੀ ਕਵਨ ਵਡਾਈ ॥',
+        translit: 'Too Sultaan Kahaa Hau Meeaa Teree Kavan Vadaaee.',
+        meaning: 'You are the Emperor; calling You a mere chief adds nothing to Your greatness.',
+        context:
+          'During his westward journey through Mecca, Medina, and Baghdad (c. 1511–1521 CE), Guru Nanak engaged with Islamic scholars, Sufis, and qazis in Persian and Arabic-inflected vocabulary. Hymns in Raag Tilang and related passages emphasizing God’s omnipresence in every direction (“where is the side where God is not?”) and the primacy of good deeds over mere outer labels are traditionally associated with this era.',
+        themes: ['Omnipresence', 'Westward Udasi', 'Interfaith Dialogue', 'Good Deeds', 'Persian Vocabulary']
+      },
+
+      // ERA 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)
+      {
+        id: 'japji-sahib',
+        num: 9,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '9. Japji Sahib',
+        title: 'Japji Sahib — Finalized Morning Meditation',
+        raga: 'Non-Raga (Raga-free Meditation)',
+        ang: 'Ang 1',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ ॥ ਹੈ ਭੀ ਸਚੁ ਨਾਨਕ ਹੋਸੀ ਭੀ ਸਚੁ ॥੧॥',
+        translit: 'Aad Sach Jugaad Sach. Hai Bhee Sach Nanak Hosee Bhee Sach.',
+        meaning: 'True in the beginning, True across all ages, True right now, and O Nanak, forever True.',
+        context:
+          'While individual insights of Japji Sahib matured across Guru Nanak’s entire lifetime, Sikh tradition holds that he compiled and finalized its 38 Pauris and 2 Saloks at Kartarpur during his settled years (c. 1521–1539 CE) as the daily morning liturgy for the nascent Sikh community. Guru Arjan Dev Ji later placed it at the very opening of Sri Guru Granth Sahib Ji (Ang 1–8).',
+        themes: ['Finalized at Kartarpur', 'Hukam', 'Suniye & Manne', 'Panj Khands', 'Daily Morning Liturgy']
+      },
+      {
+        id: 'asa-di-var',
+        num: 10,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '10. Asa Di Var',
+        title: 'Asa Di Var — The Morning Ballad of Hope',
+        raga: 'Raag Asa',
+        ang: 'Ang 462',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਬਲਿਹਾਰੀ ਗੁਰ ਆਪਣੇ ਦਿਉਹਾੜੀ ਸਦ ਵਾਰ ॥',
+        translit: 'Balihaaree Gur Aapne DiuhaaRee Sad Vaar.',
+        meaning: 'A hundred times a day, I am a sacrifice to my Guru, who made angels out of ordinary humans.',
+        context:
+          'Asa Di Var (24 Pauris with Saloks) was established as a cornerstone of congregational morning singing at Kartarpur. Blending sharp social critique—exposing caste pride, hollow rituals, and disrespect toward women—with radiant devotion to the True Guru, its structured Vaar form reflects the mature communal teaching phase of Guru Nanak’s life.',
+        themes: ['Kartarpur Liturgy', 'Social Justice', 'Dignity of Women', 'Truthful Living', 'Vaar Ballad']
+      },
+      {
+        id: 'barah-maha-tukhari',
+        num: 11,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '11. Barah Maha Tukhari',
+        title: 'Barah Maha Tukhari — Twelve Months of the Soul',
+        raga: 'Raag Tukhari',
+        ang: 'Ang 1107',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਤੂ ਸੁਣਿ ਕਿਰਤ ਕਰੰਮਾ ਪੁਰਬਿ ਕਮਾਇਆ ॥',
+        translit: 'Too Sun Kirat Karammaa Purab Kamaaiaa.',
+        meaning: 'Listen: according to past deeds and Divine Will, the soul experiences union or separation.',
+        context:
+          'Celebrated as one of the finest nature poems in Punjabi literature, Barah Maha Tukhari follows the twelve lunar-solar months from Chet to Phagun. Scholars frequently associate this serene, agricultural-season imagery with Guru Nanak’s settled farming life at Kartarpur along the Ravi River, written in his mature final decade.',
+        themes: ['Twelve Months', 'Nature Mysticism', 'Kartarpur Seasons', 'Soul-Bride Longing', 'Union with Divine']
+      },
+      {
+        id: 'alahniyan',
+        num: 12,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '12. Alahniyan',
+        title: 'Alahniyan — Songs of Farewell & Eternal Grace',
+        raga: 'Raag Wadhans',
+        ang: 'Ang 578',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਧੰਨੁ ਸਿਰੰਦਾ ਸਚਾ ਪਾਤਿਸਾਹੁ ਜਿਨਿ ਜਗੁ ਧੰਧੈ ਲਾਇਆ ॥',
+        translit: 'Dhan Sirandaa Sachaa Paatisaahu Jin Jag Dhandhai Laaiaa.',
+        meaning: 'Blessed is the Creator, the True King, who has engaged the world in its tasks.',
+        context:
+          'Composed as five dignified elegiac hymns for occasions of passing, Alahniyan guides the Kartarpur community away from despairing laments toward peaceful acceptance of mortality. Its serene, mature tone reflects Guru Nanak’s pastoral leadership during his later years in Kartarpur.',
+        themes: ['Pastoral Guidance', 'Graceful Farewell', 'Impermanence', 'Comfort in Grief', 'Eternal Home']
+      },
+      {
+        id: 'pehray-thiti',
+        num: 13,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '13. Pehray & Thiti',
+        title: 'Pehray & Thiti — Sanctifying Watches & Lunar Days',
+        raga: 'Sri Raag & Raag Bilaval',
+        ang: 'Ang 74–76 & 838–840',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਏਕਮ ਏਕੰਕਾਰੁ ਨਿਰਾਲਾ ॥ ਅਮਰੁ ਅਜੋਨੀ ਜਾਤਿ ਨ ਜਾਲਾ ॥',
+        translit: 'Ekam Ekankaar Niraalaa. Amar Ajoonee Jaat Na Jaalaa.',
+        meaning: 'On the first lunar day: remember the One Supreme Lord, detached, immortal, unborn, beyond illusion.',
+        context:
+          '“Pehray” maps the four watches of the night to the four stages of human life, while “Thiti” sanctifies every one of the fifteen lunar days with remembrance of the One. Both reflect the systematic, structured pedagogy Guru Nanak developed for daily householder life at Kartarpur.',
+        themes: ['Four Stages of Life', 'Lunar Calendar', 'Every Day is Auspicious', 'Householder Spirituality', 'Awareness']
+      },
+      {
+        id: 'kuchajji-suchajji-gunvanti',
+        num: 14,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '14. Kuchajji, Suchajji & Gunvanti',
+        title: 'Kuchajji, Suchajji & Gunvanti — Trilogy of the Soul',
+        raga: 'Raag Suhi',
+        ang: 'Ang 762',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਮੰਞੁ ਕੁਚਜੀ ਅੰਮਾਵਣਿ ਡੋਸੜੇ ਹਉ ਕਿਉ ਸਹੁ ਰਾਵਣਿ ਜਾਉ ਜੀਉ ॥',
+        translit: 'Manjh Kuchajjee Ammaavan DosRe Hau Kiu Sahu Raavan Jaau Jeeu.',
+        meaning: 'I am unskillful, full of countless faults; how can I go to meet my Beloved Lord?',
+        context:
+          'Placed together in Raag Suhi, these three intimate Chhant hymns trace the inner transformation of the soul-bride: from the unskillful (Kuchajji) who confesses her flaws, to the skillful (Suchajji) who learns devotion, to the virtuous (Gunvanti) who rests in union. Exact dating is unknown; they are grouped with the mature devotional poetry of Kartarpur.',
+        themes: ['Inner Transformation', 'Humility', 'Soul-Bride Trilogy', 'Virtue', 'Raag Suhi']
+      },
+      {
+        id: 'vaar-majh-malar',
+        num: 15,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '15. Vaar Majh & Vaar Malar',
+        title: 'Vaar Majh (Ang 137) & Vaar Malar (Ang 1278)',
+        raga: 'Raag Majh & Raag Malar',
+        ang: 'Ang 137 & Ang 1278',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਗੁਰੁ ਦਾਤਾ ਗੁਰੁ ਹਿਵੈ ਘਰੁ ਗੁਰੁ ਦੀਪਕੁ ਤਿਹ ਲੋਇ ॥',
+        translit: 'Gur Daataa Gur Hivai Ghar Gur Deepak Tih Loe.',
+        meaning: 'The Guru is the Giver, the soothing mansion of peace, and the lamp illuminating the three worlds.',
+        context:
+          'Alongside Asa Di Vaar, Guru Nanak’s other two grand ballads—Vaar Majh (27 Pauris) and Vaar Malar (28 Pauris)—are heroic folk-tuned compositions uniting cosmic creation, ethical leadership, and cooling monsoon grace. Like most non-historical compositions in SGGS Ji, their exact composition dates are unrecorded and generally placed in the Kartarpur compilation period.',
+        themes: ['Three Great Vaars', 'Cosmic Creation', 'Monsoon Grace', 'Ethical Leadership', 'Kartarpur Archive']
+      },
+      {
+        id: 'salok-varan-te-vadhik',
+        num: 16,
+        era: 'Era 5: Kartarpur Years & Final Compilation (c. 1521–1539 CE)',
+        shortEra: 'Era 5 • c. 1521–1539 CE',
+        label: '16. Salok Varan Te Vadhik',
+        title: 'Salok Varan Te Vadhik — Surplus Epigrams of Wisdom',
+        raga: 'Non-Raga (Epilogue Section)',
+        ang: 'Ang 1410',
+        confidence: 'Compiled / Uncertain Date',
+        confidenceType: 'uncertain',
+        gurmukhi: 'ਜੇ ਤਉ ਪ੍ਰੇਮ ਖੇਲਣ ਕਾ ਚਾਉ ॥ ਸਿਰੁ ਧਰਿ ਤਲੀ ਗਲੀ ਮੇਰੀ ਆਉ ॥',
+        translit: 'Je Tau Prem Khelan Kaa Chaau. Sir Dhar Talee Galee Meree Aau.',
+        meaning: 'If you desire to play the game of love, place your head upon your palm and step onto My path.',
+        context:
+          'These 33 crisp Saloks represent Guru Nanak’s aphorisms not absorbed into the three Vaars—compiled at the very end of his life and preserved by Guru Arjan Dev Ji in the epilogue of Sri Guru Granth Sahib Ji (Ang 1410–1412). They summarize the essence of a fearless life of love, honesty, and surrender.',
+        themes: ['Game of Love', 'Total Surrender', 'Moral Courage', 'Epilogue Gems', 'Final Legacy']
+      }
+    ];
+
+    /**
+     * Five Era Nodes for the Interactive Chronological Flowchart
+     */
+    const ERA_FLOWCHART = [
+      {
+        eraNum: '1',
+        title: 'Era 1: Early Life & Sultanpur Lodhi',
+        dates: 'c. 1469–1499 CE',
+        summary: 'Patti Likhi (childhood alphabet poem) and the Kali Bein awakening in Sultanpur Lodhi.',
+        targetId: 'patti-likhi',
+        badge: 'Traditional Association'
+      },
+      {
+        eraNum: '2',
+        title: 'Era 2: First Udasi — East & South',
+        dates: 'c. 1500–1506 CE',
+        summary: 'Aarti at Jagannath Puri, Dakhni Oankar in the south, and early missionary Asa/Majh Shabads.',
+        targetId: 'aarti',
+        badge: 'Traditional Association'
+      },
+      {
+        eraNum: '3',
+        title: 'Era 3: Second Udasi — North & Himalayas',
+        dates: 'c. 1506–1510 CE',
+        summary: 'Sidh Gosht — the philosophical dialogue with Nath Yogis (debated: Mount Sumeru / Achal Batala).',
+        targetId: 'sidh-gosht',
+        badge: 'Traditional Association'
+      },
+      {
+        eraNum: '4',
+        title: 'Era 4: Third Udasi — West & Middle East',
+        dates: 'c. 1511–1521 CE',
+        summary: 'Babarvani (firmly anchored to Babur’s 1520–1526 invasions) and Mecca/Baghdad era reflections.',
+        targetId: 'babarvani',
+        badge: 'Firm Historical Anchor'
+      },
+      {
+        eraNum: '5',
+        title: 'Era 5: Kartarpur Years & Final Compilation',
+        dates: 'c. 1521–1539 CE',
+        summary: 'Japji Sahib, Asa Di Var, Barah Maha Tukhari, Alahniyan, Pehray/Thiti, Suhi trilogy, Vaar Majh & Malar, Saloks.',
+        targetId: 'japji-sahib',
+        badge: 'Compiled / Uncertain Date'
+      }
+    ];
+
+    let currentView = 'overview';
+    let fontScale = 1.0;
+
+    /**
+     * Helper to return styling classes for Dating Confidence badges
+     */
+    function getConfidenceBadgeClasses(type) {
+      if (type === 'firm') {
+        return 'bg-emerald-900/10 text-emerald-900 border-emerald-700/35';
+      }
+      if (type === 'traditional') {
+        return 'bg-amber-900/10 text-amber-900 border-gold/60';
+      }
+      return 'bg-slate-800/10 text-slate-800 border-slate-500/30';
+    }
+
+    /**
+     * Render left navigation sidebar grouped by Era
+     */
+    function renderSidebar(filterText = '') {
+      const navList = document.getElementById('nav-list');
+      const query = filterText.trim().toLowerCase();
+      navList.innerHTML = '';
+
+      const groups = {};
+      CHRONO_ENTRIES.forEach((item) => {
+        const match =
+          !query ||
+          item.label.toLowerCase().includes(query) ||
+          item.title.toLowerCase().includes(query) ||
+          item.era.toLowerCase().includes(query) ||
+          item.raga.toLowerCase().includes(query) ||
+          item.ang.toLowerCase().includes(query) ||
+          item.confidence.toLowerCase().includes(query) ||
+          item.context.toLowerCase().includes(query) ||
+          item.themes.some((t) => t.toLowerCase().includes(query));
+
+        if (match) {
+          if (!groups[item.era]) groups[item.era] = [];
+          groups[item.era].push(item);
+        }
+      });
+
+      const groupNames = Object.keys(groups);
+      if (groupNames.length === 0) {
+        navList.innerHTML = `
+          <div class="text-center py-8 px-4 text-white/50 text-sm">
+            No entries match "<span class="text-gold-light">${escapeHtml(filterText)}</span>".
+          </div>
+        `;
+        return;
+      }
+
+      groupNames.forEach((eraName) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'space-y-1';
+
+        const heading = document.createElement('div');
+        heading.className =
+          'px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-gold-light/85 leading-snug';
+        heading.textContent = eraName;
+        wrapper.appendChild(heading);
+
+        groups[eraName].forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = currentView === item.id;
+
+          btn.className =
+            'w-full text-left px-3 py-2 rounded-lg text-sm transition flex items-center justify-between gap-2 ' +
+            (isActive
+              ? 'bg-gold/20 text-gold-light font-semibold border border-gold/45 shadow-sm'
+              : 'text-white/80 hover:bg-white/10 hover:text-white border border-transparent');
+
+          const dotColor =
+            item.confidenceType === 'firm'
+              ? 'bg-emerald-400'
+              : item.confidenceType === 'traditional'
+              ? 'bg-gold'
+              : 'bg-slate-400';
+
+          btn.innerHTML = `
+            <span class="truncate">${escapeHtml(item.label)}</span>
+            <span class="w-2 h-2 rounded-full ${dotColor} flex-shrink-0" title="${escapeHtml(item.confidence)}"></span>
+          `;
+          btn.onclick = () => {
+            showDetail(item.id);
+            if (window.innerWidth < 1024) toggleSidebar(false);
+          };
+          wrapper.appendChild(btn);
+        });
+
+        navList.appendChild(wrapper);
+      });
+
+      // Sync Overview button state
+      const overviewBtn = document.getElementById('nav-overview-btn');
+      if (currentView === 'overview') {
+        overviewBtn.className =
+          'w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold transition border border-gold bg-gold text-navy-dark shadow-sm';
+      } else {
+        overviewBtn.className =
+          'w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-semibold transition border border-gold/40 bg-white/5 text-gold-light hover:bg-gold/15';
+      }
+    }
+
+    /**
+     * Render default Overview Chronological Timeline Flowchart
+     */
+    function showOverview() {
+      currentView = 'overview';
+      document.getElementById('header-kicker').textContent = 'Ascending Timeline • c. 1469–1539 CE';
+      document.getElementById('header-title').textContent = 'Guru Nanak Dev Ji — Chronological Bani';
+
+      const container = document.getElementById('content-inner');
+      container.innerHTML = `
+        <div class="fade-in-panel pb-10">
+          <!-- Hero Card -->
+          <div class="bg-white rounded-2xl border border-borderWarm p-6 sm:p-8 shadow-sm mb-6 text-center relative overflow-hidden">
+            <div class="h-1 bg-gradient-to-r from-navy via-gold to-navy absolute top-0 left-0 right-0"></div>
+            <p class="font-gurmukhi text-gold text-2xl sm:text-3xl font-bold mb-2">ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ</p>
+            <h1 class="font-serif scalable-title font-bold text-navy mb-3">
+              Guru Nanak Dev Ji — Chronological Bani in Sri Guru Granth Sahib Ji
+            </h1>
+            <p class="scalable-text text-slateInk/80 max-w-2xl mx-auto">
+              Arranged in <strong>ascending chronological order</strong> (earliest to latest) across five
+              historical life eras, from Talwandi and Sultanpur Lodhi through the Udasis to the final
+              compilation at Kartarpur.
+            </p>
+          </div>
+
+          <!-- Dating Confidence Legend -->
+          <div class="bg-white rounded-xl border border-borderWarm p-4 sm:p-5 mb-7 shadow-sm">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-navy/70 mb-3 text-center sm:text-left">
+              Dating Confidence Legend
+            </p>
+            <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-semibold bg-emerald-900/10 text-emerald-900 border-emerald-700/35">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                Firm Historical Anchor
+              </span>
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-semibold bg-amber-900/10 text-amber-900 border-gold/60">
+                <span class="w-2.5 h-2.5 rounded-full bg-gold"></span>
+                Traditional Association
+              </span>
+              <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-semibold bg-slate-800/10 text-slate-800 border-slate-500/30">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                Compiled / Uncertain Date
+              </span>
+            </div>
+          </div>
+
+          <!-- Interactive 5-Era Flowchart -->
+          <div class="mb-8">
+            <h2 class="font-serif text-xl sm:text-2xl font-bold text-navy text-center mb-5">
+              Interactive 5-Era Timeline Flowchart
+            </h2>
+            <div class="max-w-2xl mx-auto">
+              ${ERA_FLOWCHART.map(
+                (node, idx) => `
+                <div>
+                  <button
+                    type="button"
+                    onclick="showDetail('${node.targetId}')"
+                    class="w-full text-left group bg-white rounded-xl border border-borderWarm hover:border-gold p-5 sm:p-6 shadow-sm hover:shadow-md transition duration-200 flex items-start gap-4"
+                  >
+                    <div class="w-10 h-10 rounded-full bg-navy text-gold font-serif font-bold text-lg flex items-center justify-center flex-shrink-0 group-hover:bg-gold group-hover:text-navy-dark transition">
+                      ${node.eraNum}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <h3 class="font-serif text-lg sm:text-xl font-bold text-navy group-hover:text-navy-light transition">
+                          ${escapeHtml(node.title)}
+                        </h3>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold-pale text-navy border border-gold/30">
+                          ${escapeHtml(node.dates)}
+                        </span>
+                      </div>
+                      <p class="text-sm sm:text-base text-slateInk/80 leading-relaxed">
+                        ${escapeHtml(node.summary)}
+                      </p>
+                      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-gold group-hover:translate-x-1 transition-transform">
+                          <span>Explore era</span>
+                          <span>&rarr;</span>
+                        </span>
+                        <span class="text-[11px] font-medium text-slateInk/60">
+                          ${escapeHtml(node.badge)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                  ${idx < ERA_FLOWCHART.length - 1 ? '<div class="timeline-connector"></div>' : ''}
+                </div>
+              `
+              ).join('')}
+            </div>
+          </div>
+
+          <!-- Scholarly Note -->
+          <div class="bg-navy/[0.04] border border-gold/45 rounded-xl p-5 sm:p-6 text-sm text-slateInk/85 leading-relaxed">
+            <h3 class="font-serif text-base font-bold text-navy mb-1.5 flex items-center gap-2">
+              <span class="text-gold">✦</span>
+              <span>Scholarly Note on Chronology vs. Raga Arrangement</span>
+            </h3>
+            <p>
+              <strong>Sri Guru Granth Sahib Ji</strong> is deliberately organized by
+              <strong>musical Raga</strong> (from Siri Raag to Jaijavanti), <em>not</em> by calendar
+              date of composition. Apart from historically anchored hymns such as
+              <strong>Babarvani</strong> (referencing Babur’s 1520–1526 invasions), most dates are
+              drawn from early Janamsakhi traditions, Bhai Gurdas’s <em>Vaars</em>, and scholarly
+              consensus regarding Guru Nanak Dev Ji’s final compilation years at Kartarpur.
+            </p>
+          </div>
+        </div>
+      `;
+
+      renderSidebar(document.getElementById('search-input').value);
+      scrollContentTop();
+      if (window.innerWidth < 1024) toggleSidebar(false);
+    }
+
+    /**
+     * Render detailed view for a selected chronological entry
+     */
+    function showDetail(id) {
+      const idx = CHRONO_ENTRIES.findIndex((item) => item.id === id);
+      if (idx === -1) return;
+
+      const item = CHRONO_ENTRIES[idx];
+      const prev = idx > 0 ? CHRONO_ENTRIES[idx - 1] : null;
+      const next = idx < CHRONO_ENTRIES.length - 1 ? CHRONO_ENTRIES[idx + 1] : null;
+
+      currentView = item.id;
+      document.getElementById('header-kicker').textContent = item.shortEra;
+      document.getElementById('header-title').textContent = item.label;
+
+      const confClasses = getConfidenceBadgeClasses(item.confidenceType);
+
+      const container = document.getElementById('content-inner');
+      container.innerHTML = `
+        <article class="fade-in-panel pb-10">
+          <!-- Era & Confidence Badges -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-3 py-1 rounded-full bg-gold-pale border border-gold/40 text-navy text-xs font-semibold tracking-wide">
+                ${escapeHtml(item.shortEra)}
+              </span>
+              <span class="inline-flex items-center px-3 py-1 rounded-full border text-xs font-semibold ${confClasses}">
+                ${escapeHtml(item.confidence)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onclick="showOverview()"
+              class="text-xs font-semibold text-navy/70 hover:text-gold transition inline-flex items-center gap-1"
+            >
+              <span>⏳ Flowchart Overview</span>
+            </button>
+          </div>
+
+          <!-- Main Manuscript Card -->
+          <div class="bg-white rounded-2xl border border-borderWarm shadow-sm overflow-hidden">
+            <div class="h-1 bg-gradient-to-r from-navy via-gold to-navy"></div>
+            <div class="p-6 sm:p-8 lg:p-10">
+              <p class="text-xs font-bold uppercase tracking-widest text-gold mb-2">
+                Chronological Entry ${item.num} of ${CHRONO_ENTRIES.length}
+              </p>
+              <h1 class="font-serif scalable-title font-bold text-navy mb-5">
+                ${escapeHtml(item.title)}
+              </h1>
+
+              <!-- Metadata Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-7">
+                <div class="bg-parchment border border-borderWarm rounded-lg px-3.5 py-2.5">
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-gold">Raga</span>
+                  <span class="text-sm font-semibold text-navy">${escapeHtml(item.raga)}</span>
+                </div>
+                <div class="bg-parchment border border-borderWarm rounded-lg px-3.5 py-2.5">
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-gold">Ang Reference</span>
+                  <span class="text-sm font-semibold text-navy">${escapeHtml(item.ang)}</span>
+                </div>
+                <div class="bg-parchment border border-borderWarm rounded-lg px-3.5 py-2.5">
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-gold">Dating Basis</span>
+                  <span class="text-sm font-semibold text-navy">${escapeHtml(item.confidence)}</span>
+                </div>
+              </div>
+
+              <!-- Opening Gurmukhi Block -->
+              <div class="bg-parchment border-l-4 border-gold rounded-r-xl p-5 sm:p-6 mb-7">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-navy/60 mb-2">
+                  Opening / Representative Line
+                </p>
+                <p class="font-gurmukhi scalable-gurmukhi font-semibold text-navy mb-2">
+                  ${escapeHtml(item.gurmukhi)}
+                </p>
+                <p class="text-sm sm:text-base italic text-slateInk/85 mb-2">
+                  ${escapeHtml(item.translit)}
+                </p>
+                <p class="text-sm text-slateInk/75 border-t border-borderWarm/70 pt-2">
+                  <strong>Meaning:</strong> ${escapeHtml(item.meaning)}
+                </p>
+              </div>
+
+              <!-- Historical Context & Placement Explanation -->
+              <div class="mb-7">
+                <h2 class="font-serif text-lg sm:text-xl font-bold text-navy mb-2.5">
+                  Historical Context &amp; Chronological Placement
+                </h2>
+                <p class="scalable-text text-slateInk/90">
+                  ${escapeHtml(item.context)}
+                </p>
+              </div>
+
+              <!-- Key Spiritual Themes Pills -->
+              <div>
+                <h2 class="font-serif text-base sm:text-lg font-bold text-navy mb-3 flex items-center gap-2">
+                  <span class="text-gold">✦</span>
+                  <span>Key Spiritual Themes</span>
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                  ${item.themes
+                    .map(
+                      (tag) => `
+                    <span class="px-3 py-1.5 rounded-full text-xs font-semibold bg-navy text-gold-light border border-gold/35 shadow-sm">
+                      ${escapeHtml(tag)}
+                    </span>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Previous / Next Sequential Chronological Navigation -->
+          <div class="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            ${
+              prev
+                ? `
+              <button
+                type="button"
+                onclick="showDetail('${prev.id}')"
+                class="flex-1 sm:max-w-[48%] text-left px-4 py-3 rounded-xl bg-white border border-borderWarm hover:border-gold hover:bg-gold-pale/30 transition shadow-sm group"
+              >
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slateInk/50 group-hover:text-gold">
+                  &larr; Earlier
+                </span>
+                <span class="block text-sm font-semibold text-navy truncate mt-0.5">
+                  ${escapeHtml(prev.label)}
+                </span>
+              </button>
+            `
+                : `<div></div>`
+            }
+            ${
+              next
+                ? `
+              <button
+                type="button"
+                onclick="showDetail('${next.id}')"
+                class="flex-1 sm:max-w-[48%] text-right px-4 py-3 rounded-xl bg-white border border-borderWarm hover:border-gold hover:bg-gold-pale/30 transition shadow-sm group"
+              >
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slateInk/50 group-hover:text-gold">
+                  Later &rarr;
+                </span>
+                <span class="block text-sm font-semibold text-navy truncate mt-0.5">
+                  ${escapeHtml(next.label)}
+                </span>
+              </button>
+            `
+                : `
+              <button
+                type="button"
+                onclick="showOverview()"
+                class="flex-1 sm:max-w-[48%] text-right px-4 py-3 rounded-xl bg-navy text-white hover:bg-navy-light transition shadow-sm"
+              >
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-gold-light">
+                  Complete &rarr;
+                </span>
+                <span class="block text-sm font-semibold mt-0.5">
+                  Return to Chronological Flowchart
+                </span>
+              </button>
+            `
+            }
+          </div>
+        </article>
+      `;
+
+      renderSidebar(document.getElementById('search-input').value);
+      scrollContentTop();
+    }
+
+    /**
+     * Filter sidebar items
+     */
+    function filterNav(value) {
+      const clearBtn = document.getElementById('clear-search');
+      if (value.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderSidebar(value);
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      filterNav('');
+      input.focus();
+    }
+
+    /**
+     * Mobile Sidebar Drawer Toggle
+     */
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Font Size Scaling Controls (A- / A+)
+     */
+    function adjustFontSize(delta) {
+      fontScale = Math.min(1.4, Math.max(0.85, +(fontScale + delta).toFixed(2)));
+      document.documentElement.style.setProperty('--content-scale', fontScale);
+    }
+
+    function resetFontSize() {
+      fontScale = 1.0;
+      document.documentElement.style.setProperty('--content-scale', fontScale);
+    }
+
+    function scrollContentTop() {
+      document.getElementById('content-pane').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Initialize application
+    window.addEventListener('DOMContentLoaded', () => {
+      showOverview();
+    });
+  </script>
+</body>
+</html>
