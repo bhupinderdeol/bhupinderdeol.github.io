@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#12131a" />
+  <title>METRO VICE: 06 — Leonida Edition (3D Open-World)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.1"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+  <style>
+    :root {
+      --panel: rgba(15, 18, 28, 0.88);
+      --border: rgba(255, 77, 141, 0.45);
+      --font-scale: 1;
+    }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh;
+      overflow: hidden; background: #12131a; color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: calc(16px * var(--font-scale));
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .btn-vice {
+      background: linear-gradient(135deg, #ff4d8d, #f97316);
+      color: #fff; font-weight: 800; letter-spacing: 0.04em;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-vice:active { transform: scale(0.96); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+      color: #f8fafc;
+    }
+    /* Non-blocking circular mobile & HUD controls */
+    .circ-btn {
+      border-radius: 9999px; display: flex; align-items: center; justify-content: center;
+      font-weight: 900; pointer-events: auto;
+      border: 2px solid rgba(255,255,255,0.65);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      transition: transform 0.08s ease;
+    }
+    .circ-btn:active { transform: scale(0.92); }
+    #circ-pad {
+      position: fixed; left: 18px; bottom: 18px; z-index: 30;
+      width: 124px; height: 124px; border-radius: 9999px;
+      background: rgba(15,18,28,0.28); border: 2px solid rgba(34,211,238,0.65);
+      display: flex; align-items: center; justify-content: center; pointer-events: auto;
+    }
+    #circ-knob {
+      width: 50px; height: 50px; border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #67e8f9, #0891b2);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+    #circ-fire { position: fixed; right: 18px; bottom: 22px; z-index: 30; width: 84px; height: 84px; background: rgba(255,77,141,0.82); font-size: 0.85rem; }
+    #circ-ride { position: fixed; right: 112px; bottom: 22px; z-index: 30; width: 64px; height: 64px; background: rgba(34,211,238,0.82); color: #090d16; font-size: 0.72rem; }
+    #circ-nitro { position: fixed; right: 24px; bottom: 116px; z-index: 30; width: 58px; height: 58px; background: rgba(250,204,21,0.85); color: #090d16; font-size: 0.68rem; }
+    #circ-settings { position: fixed; top: 14px; right: 14px; z-index: 45; width: 46px; height: 46px; background: rgba(15,18,28,0.78); font-size: 1.2rem; }
+    #radar-canvas {
+      width: 92px; height: 92px; border-radius: 9999px;
+      border: 2px solid rgba(34,211,238,0.65); background: rgba(10,14,24,0.75);
+    }
+    #damage-flash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 15;
+      background: radial-gradient(circle, transparent 48%, rgba(239,68,68,0.55) 100%);
+      opacity: 0; transition: opacity 0.12s ease-out;
+    }
+    #stunt-toast {
+      position: fixed; top: 22%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 35; pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="damage-flash"></div>
+  <div id="stunt-toast" class="panel rounded-full px-4 py-1.5 text-xs font-black uppercase tracking-widest text-amber-300">
+    STUNT BONUS +$75
+  </div>
+
+  <!-- Floating Circular Settings Button (always accessible, never blocks canvas) -->
+  <button id="circ-settings" class="circ-btn" title="Settings">⚙️</button>
+
+  <!-- HUD -->
+  <div id="hud" class="fixed inset-0 pointer-events-none hidden z-20 p-3 sm:p-4 flex flex-col justify-between">
+    <div class="flex items-start justify-between gap-2 pr-14">
+      <div class="flex items-center gap-2.5">
+        <canvas id="radar-canvas" width="92" height="92" class="hidden sm:block"></canvas>
+        <div class="panel rounded-xl px-3 py-2 min-w-[175px] sm:min-w-[220px]">
+          <div class="flex justify-between text-[11px] font-black uppercase tracking-wider">
+            <span id="hud-runner" class="text-pink-400">JASON • BIKE</span>
+            <span id="hud-hp-txt">100/100</span>
+          </div>
+          <div class="w-full h-2 bg-black/60 rounded overflow-hidden mt-1">
+            <div id="hud-hp-bar" class="h-full bg-emerald-400 transition-all duration-100" style="width:100%"></div>
+          </div>
+          <div class="flex justify-between items-center text-xs mt-1.5">
+            <span class="text-emerald-300 font-bold">$<span id="hud-cash">0</span></span>
+            <span id="hud-stars" class="text-amber-300 tracking-widest font-black">★☆☆☆☆</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <button id="btn-radio" class="panel rounded-full px-3 py-1.5 text-[11px] font-bold text-cyan-300">📻 VICE FM</button>
+        <button id="btn-swap-runner" class="panel rounded-full px-3 py-1.5 text-[11px] font-bold text-pink-300">J/L</button>
+        <button id="btn-mute" class="panel rounded-full w-9 h-9 text-xs font-bold">🔊</button>
+        <button id="btn-fullscreen" class="panel rounded-full w-9 h-9 text-xs font-bold">⛶</button>
+        <button id="btn-pause" class="panel rounded-full px-3 py-1.5 text-[11px] font-bold">II</button>
+      </div>
+    </div>
+
+    <!-- Mission Objective & Boss Bar -->
+    <div class="flex flex-col items-center gap-1.5 mb-2">
+      <div id="boss-hud" class="hidden w-full max-w-md panel rounded-xl px-4 py-2">
+        <div class="flex justify-between text-xs font-black uppercase text-pink-400">
+          <span>SYNDICATE ENFORCER RIG</span>
+          <span id="boss-hp-txt">650/650</span>
+        </div>
+        <div class="w-full h-2.5 bg-black/70 rounded overflow-hidden mt-1">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-pink-500 to-amber-400" style="width:100%"></div>
+        </div>
+      </div>
+      <div class="panel rounded-full px-4 py-1 text-xs font-bold text-cyan-200">
+        <span id="hud-mission" class="text-pink-300 mr-1.5">CONTRACT 1</span>
+        <span id="hud-obj">Checkpoints: 0/4</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Circular Mobile Controls -->
+  <div id="circ-controls" class="hidden">
+    <div id="circ-pad"><div id="circ-knob"></div></div>
+    <button id="circ-nitro" class="circ-btn">NITRO</button>
+    <button id="circ-ride" class="circ-btn">RIDE</button>
+    <button id="circ-fire" class="circ-btn">FIRE</button>
+  </div>
+
+  <!-- Title Screen -->
+  <div id="screen-title" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35 pointer-events-none">
+    <div class="panel rounded-2xl p-6 sm:p-8 max-w-xl w-full text-center shadow-2xl pointer-events-auto">
+      <div class="inline-block px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-widest bg-pink-500/20 text-pink-300 border border-pink-500/40 mb-2">
+        Leonida Coast • GTA 6 & Liberty Stories Tribute
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white mb-2">
+        METRO VICE <span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-amber-300 to-cyan-300">06</span>
+      </h1>
+      <p class="text-sm text-slate-300 mb-5">
+        Swap between <strong>Jason</strong> (agile street runner) and <strong>Lucia</strong> (coastal tactician), launch off stunt ramps on the Red PCJ-600, hijack rides, smash crates, and outrun 5-star heat.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button id="btn-play" class="btn-vice rounded-xl py-3.5 text-base">PLAY CAMPAIGN</button>
+        <button id="btn-missions" class="btn-ghost rounded-xl py-3.5 text-base font-bold">CONTRACTS</button>
+        <button id="btn-garage" class="btn-ghost rounded-xl py-3 text-sm font-bold">GARAGE & UPGRADES</button>
+        <button id="btn-tutorial" class="btn-ghost rounded-xl py-3 text-sm font-bold">CONTROLS & GUIDE</button>
+      </div>
+      <div class="flex justify-center gap-5 text-xs text-slate-300 pt-2 border-t border-white/10">
+        <button id="btn-achievements" class="hover:text-cyan-300 underline">Achievements</button>
+        <button id="btn-credits" class="hover:text-cyan-300 underline">Credits</button>
+        <span>Best: <strong id="title-best" class="text-cyan-300">0</strong></span>
+        <span>Cash: <strong id="title-cash" class="text-emerald-300">$0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div id="screen-missions" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-5 max-w-3xl w-full max-h-[88vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-xl font-black text-pink-400">LEONIDA CONTRACTS</h2>
+        <button data-close="screen-missions" class="btn-ghost rounded-lg px-3 py-1 text-xs font-bold">CLOSE</button>
+      </div>
+      <div class="flex gap-2 mb-3 text-xs items-center">
+        <span class="text-slate-300 font-bold">DIFFICULTY:</span>
+        <button data-diff="rookie" class="diff-btn btn-ghost rounded px-3 py-1 font-bold">Rookie</button>
+        <button data-diff="street" class="diff-btn btn-vice rounded px-3 py-1 font-bold">Street</button>
+        <button data-diff="kingpin" class="diff-btn btn-ghost rounded px-3 py-1 font-bold">Kingpin</button>
+      </div>
+      <div id="mission-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <div id="screen-garage" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-5 max-w-3xl w-full max-h-[88vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <div><h2 class="text-xl font-black text-cyan-300">GARAGE & UPGRADES</h2><div class="text-xs text-slate-300">Cash: <strong id="garage-cash" class="text-emerald-300">$0</strong></div></div>
+        <button data-close="screen-garage" class="btn-ghost rounded-lg px-3 py-1 text-xs font-bold">CLOSE</button>
+      </div>
+      <div id="ride-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4"></div>
+      <div id="upgrade-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <div id="screen-settings" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-5 max-w-md w-full text-sm space-y-3.5">
+      <div class="flex justify-between items-center">
+        <h2 class="text-xl font-black text-cyan-300">SETTINGS</h2>
+        <button data-close="screen-settings" class="btn-ghost rounded-lg px-3 py-1 text-xs font-bold">CLOSE</button>
+      </div>
+      <div>
+        <label class="flex justify-between mb-1"><span>Volume</span><span id="set-vol-lbl">70%</span></label>
+        <input id="set-vol" type="range" min="0" max="100" value="70" class="w-full accent-pink-500" />
+      </div>
+      <div class="flex justify-between items-center"><span>Quality</span><select id="set-qual" class="bg-black/60 border border-white/20 rounded px-2 py-1 text-xs"><option value="low">Low</option><option value="med" selected>Medium</option><option value="high">High</option></select></div>
+      <div class="flex justify-between items-center"><span>Colorblind Palette</span><input id="set-cb" type="checkbox" class="w-4 h-4 accent-pink-500" /></div>
+      <div class="flex justify-between items-center"><span>Reduced Motion</span><input id="set-rm" type="checkbox" class="w-4 h-4 accent-pink-500" /></div>
+      <div class="flex justify-between items-center"><span>HUD Scale</span><select id="set-scale" class="bg-black/60 border border-white/20 rounded px-2 py-1 text-xs"><option value="0.9">Small</option><option value="1" selected>Normal</option><option value="1.15">Large</option></select></div>
+      <button id="btn-reset" class="w-full rounded-lg py-2 text-xs font-bold bg-red-900/60 border border-red-500/40">RESET PROGRESS</button>
+    </div>
+  </div>
+
+  <div id="screen-tutorial" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-5 max-w-md w-full text-sm space-y-2">
+      <h2 class="text-xl font-black text-cyan-300">CONTROLS</h2>
+      <p><strong>Move/Drive:</strong> WASD / Arrows / Circular Pad / Gamepad</p>
+      <p><strong>Switch Runner (Jason/Lucia):</strong> Press <kbd class="px-1 bg-white/10 rounded">Q</kbd> or tap <strong>J/L</strong></p>
+      <p><strong>Enter/Exit Ride:</strong> Press <kbd class="px-1 bg-white/10 rounded">F</kbd> or tap <strong>RIDE</strong></p>
+      <p><strong>Nitro Boost:</strong> Press <kbd class="px-1 bg-white/10 rounded">Shift</kbd> or tap <strong>NITRO</strong></p>
+      <p><strong>Fire:</strong> Mouse Click / Space / <strong>FIRE</strong></p>
+      <button data-close="screen-tutorial" class="btn-vice w-full rounded-xl py-2.5 mt-2">GOT IT</button>
+    </div>
+  </div>
+
+  <div id="screen-achievements" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-5 max-w-md w-full space-y-2">
+      <div class="flex justify-between items-center mb-2"><h2 class="text-xl font-black text-pink-400">ACHIEVEMENTS</h2><button data-close="screen-achievements" class="btn-ghost rounded-lg px-3 py-1 text-xs font-bold">CLOSE</button></div>
+      <div id="ach-list" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <div id="screen-credits" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-5 max-w-md w-full text-sm space-y-2">
+      <div class="flex justify-between items-center"><h2 class="text-xl font-black text-cyan-300">CREDITS</h2><button data-close="screen-credits" class="btn-ghost rounded-lg px-3 py-1 text-xs font-bold">CLOSE</button></div>
+      <p>Original single-file Three.js + Web Audio tribute inspired by <em>GTA: Liberty City Stories</em> street chases[span_2](start_span)[span_2](end_span)[span_3](start_span)[span_3](end_span) and <em>GTA VI</em> / Leonida coastal neon.</p>
+    </div>
+  </div>
+
+  <div id="screen-pause" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60">
+    <div class="panel rounded-2xl p-6 max-w-xs w-full text-center space-y-2.5">
+      <h2 class="text-2xl font-black text-cyan-300 mb-2">PAUSED</h2>
+      <button id="btn-resume" class="btn-vice w-full rounded-xl py-2.5">RESUME</button>
+      <button id="btn-restart" class="btn-ghost w-full rounded-xl py-2.5 font-bold">RESTART</button>
+      <button id="btn-quit" class="btn-ghost w-full rounded-xl py-2.5 font-bold">MAIN MENU</button>
+    </div>
+  </div>
+
+  <div id="screen-results" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70">
+    <div class="panel rounded-2xl p-6 max-w-sm w-full text-center space-y-3">
+      <h2 id="res-title" class="text-3xl font-black text-cyan-300">COMPLETE!</h2>
+      <div class="bg-black/45 rounded-xl p-3.5 text-sm space-y-1">
+        <div class="flex justify-between"><span>Score</span><strong id="res-score">0</strong></div>
+        <div class="flex justify-between"><span>Takedowns</span><strong id="res-kills">0</strong></div>
+        <div class="flex justify-between"><span>Cash</span><strong id="res-cash" class="text-emerald-300">+$0</strong></div>
+      </div>
+      <button id="btn-res-next" class="btn-vice w-full rounded-xl py-3">NEXT CONTRACT</button>
+      <button id="btn-res-menu" class="btn-ghost w-full rounded-xl py-2.5 font-bold">MAIN MENU</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Inline PWA Manifest (Blob) for offline home-screen install
+  try {
+    const manifest = { name: 'Metro Vice 06 Leonida', short_name: 'Vice 06', display: 'standalone', background_color: '#12131a', theme_color: '#ff4d8d' };
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const link = document.createElement('link'); link.rel = 'manifest'; link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+  } catch {}
+
+  const CONFIG = { CITY_HALF: 96, BLOCK_STEP: 24, MAX_DT: 0.05, PROJ_POOL: 90, PART_POOL: 130,
+    DIFF: { rookie: { hp: 0.8, dmg: 0.7, mult: 0.9 }, street: { hp: 1, dmg: 1, mult: 1 }, kingpin: { hp: 1.35, dmg: 1.3, mult: 1.5 } } };
+
+  const RUNNERS = [
+    { id: 'jason',  name: 'JASON',  color: 0x38bdf8, dmgMult: 1.0, spdMult: 1.08 },
+    { id: 'lucia',  name: 'LUCIA',  color: 0xf472b6, dmgMult: 1.18, spdMult: 1.0 }
+  ];
+
+  const VEHICLES = [
+    { id: 'pcj600',   name: 'Red PCJ-600 Bike', type: 'bike', speed: 25, hp: 120, color: 0xe11d48, cost: 0 },
+    { id: 'stinger',  name: 'Vice Stinger GT',  type: 'car',  speed: 23, hp: 170, color: 0x06b6d4, cost: 250 },
+    { id: 'banshee',  name: 'Sunset Banshee',   type: 'car',  speed: 27, hp: 155, color: 0xf97316, cost: 450 },
+    { id: 'enforcer', name: 'LCPD Cruiser',     type: 'cop',  speed: 22, hp: 240, color: 0x1e293b, cost: 650 }
+  ];
+
+  const ENEMIES = {
+    patrol:      { name: 'Patrol Cruiser', hp: 70,  speed: 14.5, cd: 1.5, dmg: 10, score: 120, cash: 25, color: 0x1e293b, scale: 1.0 },
+    interceptor: { name: 'Interceptor',    hp: 95,  speed: 18.5, cd: 1.2, dmg: 14, score: 200, cash: 40, color: 0x334155, scale: 1.05 },
+    gangcar:     { name: 'Rival Muscle',   hp: 85,  speed: 16.5, cd: 1.35,dmg: 13, score: 170, cash: 35, color: 0x7c2d12, scale: 1.0 },
+    swat:        { name: 'SWAT Van',       hp: 180, speed: 11.5, cd: 1.6, dmg: 18, score: 320, cash: 65, color: 0x0f172a, scale: 1.25 },
+    boss:        { name: 'Enforcer Rig',   hp: 650, speed: 13.0, cd: 0.85,dmg: 20, score: 1500,cash: 350,color: 0x881337, scale: 1.65 }
+  };
+
+  const MISSIONS = [
+    { id: 0, title: 'Leonida Express', mode: 'checkpoint', checkpoints: 4, enemies: ['patrol','patrol'], reward: 120, desc: 'Hit 4 cyan checkpoints on the Red PCJ-600.' },
+    { id: 1, title: 'Neon Strip Heat', mode: 'eliminate',  enemies: ['gangcar','gangcar','patrol','patrol'], reward: 180, desc: 'Take down 4 rival cruisers.' },
+    { id: 2, title: 'Causeway Chase',  mode: 'checkpoint', checkpoints: 5, enemies: ['interceptor','interceptor','patrol'], reward: 240, desc: 'Outrun interceptors across 5 checkpoints.' },
+    { id: 3, title: 'Lockdown Break',  mode: 'eliminate',  enemies: ['swat','interceptor','interceptor','patrol','gangcar'], reward: 320, desc: 'Clear 5 heavy pursuit units.' },
+    { id: 4, title: 'Vice 06 Finale',  mode: 'boss',       enemies: ['boss','interceptor','swat'], reward: 500, desc: 'Destroy the Syndicate Enforcer Rig.' }
+  ];
+
+  const UPGRADES = [
+    { id: 'armor',  name: 'Chassis Armor', desc: '+25 HP/lvl',     base: 80,  max: 5 },
+    { id: 'turbo',  name: 'Nitro Tuning',  desc: '+1.8 SPD/lvl',   base: 90,  max: 5 },
+    { id: 'weapon', name: 'SMG Damage',    desc: '+8 DMG/lvl',     base: 100, max: 5 },
+    { id: 'reload', name: 'Fire Rate',     desc: '-8% CD/lvl',     base: 100, max: 5 }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'first_ride', name: 'Street Rookie',  desc: 'Complete Contract 1.' },
+    { id: 'heat_5',     name: 'Most Wanted',    desc: 'Reach 5 Wanted Stars.' },
+    { id: 'stunt_pro',  name: 'Leonida Flyer',  desc: 'Hit a coastal stunt ramp.' },
+    { id: 'kingpin',    name: 'Vice Kingpin',   desc: 'Defeat the Enforcer Rig.' }
+  ];
+
+  const DEFAULT_SAVE = {
+    cash: 0, highScore: 0, unlockedMissions: 1, unlockedVehicles: ['pcj600'],
+    selectedVehicle: 'pcj600', upgrades: { armor: 0, turbo: 0, weapon: 0, reload: 0 },
+    achievements: [], difficulty: 'street', radioChannel: 0,
+    settings: { volume: 0.7, muted: false, quality: 'med', colorblind: false, reducedMotion: false, textScale: 1 }
+  };
+
+  let save = loadSave();
+  function loadSave() {
+    try {
+      const r = localStorage.getItem('metrovice06_leonida_v1');
+      if (!r) return structuredClone(DEFAULT_SAVE);
+      const p = JSON.parse(r);
+      return { ...structuredClone(DEFAULT_SAVE), ...p, upgrades: { ...DEFAULT_SAVE.upgrades, ...(p.upgrades || {}) }, settings: { ...DEFAULT_SAVE.settings, ...(p.settings || {}) } };
+    } catch { return structuredClone(DEFAULT_SAVE); }
+  }
+  function persistSave() { try { localStorage.setItem('metrovice06_leonida_v1', JSON.stringify(save)); } catch {} }
+  function unlockAch(id) { if (!save.achievements.includes(id)) { save.achievements.push(id); persistSave(); } }
+
+  // Radio + SFX Audio
+  const RADIO_NAMES = ['📻 VICE FM', '📻 BASS 06', '📻 OFF'];
+  const RADIO_NOTES = [
+    [220, 277, 330, 440, 330, 277],
+    [110, 146, 165, 196, 146, 110]
+  ];
+  const AUDIO = {
+    ctx: null, gain: null, beat: 0, step: 0,
+    init() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this.ctx = new AC(); this.gain = this.ctx.createGain();
+      this.gain.gain.value = save.settings.muted ? 0 : save.settings.volume;
+      this.gain.connect(this.ctx.destination);
+    },
+    setVol() { if (this.gain) this.gain.gain.value = save.settings.muted ? 0 : save.settings.volume; },
+    shot(player = true) {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = player ? 'square' : 'sawtooth';
+      o.frequency.setValueAtTime(player ? 250 : 170, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+      g.gain.setValueAtTime(player ? 0.14 : 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o.connect(g); g.connect(this.gain); o.start(t); o.stop(t + 0.11);
+    },
+    boom(big = false) {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime, dur = big ? 0.45 : 0.22;
+      const b = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = this.ctx.createBufferSource(); s.buffer = b;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(big ? 0.34 : 0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      s.connect(g); g.connect(this.gain); s.start(t);
+    },
+    pickup() {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(600, t); o.frequency.exponentialRampToValueAtTime(1040, t + 0.1);
+      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      o.connect(g); g.connect(this.gain); o.start(t); o.stop(t + 0.12);
+    },
+    tickRadio(dt, playing) {
+      if (!playing || !this.ctx || save.settings.muted || save.radioChannel === 2) return;
+      this.beat -= dt;
+      if (this.beat <= 0) {
+        this.beat = 0.26;
+        const notes = RADIO_NOTES[save.radioChannel] || RADIO_NOTES[0];
+        const freq = notes[this.step++ % notes.length];
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = save.radioChannel === 0 ? 'triangle' : 'sawtooth';
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        o.connect(g); g.connect(this.gain); o.start(t); o.stop(t + 0.19);
+      }
+    }
+  };
+
+  // Three.js Engine
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(innerWidth, innerHeight);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf472b6);
+  scene.fog = new THREE.Fog(0xfdba74, 58, 155);
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 240);
+  camera.position.set(0, 26, 22);
+  scene.add(new THREE.HemisphereLight(0xffedd5, 0x1e293b, 1.0));
+  const sun = new THREE.DirectionalLight(0xfef08a, 1.15); sun.position.set(35, 65, 25); scene.add(sun);
+
+  function applyQuality() {
+    const q = save.settings.quality;
+    renderer.setPixelRatio(q === 'low' ? 1 : q === 'med' ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(devicePixelRatio || 1, 2));
+  }
+  applyQuality();
+  window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state = 'paused'; showPause(true); });
+
+  // City + Leonida Coastal Boardwalk
+  const buildings = [];
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.CITY_HALF * 2.2, CONFIG.CITY_HALF * 2.2), new THREE.MeshStandardMaterial({ color: 0x262936, roughness: 0.9 }));
+  road.rotation.x = -Math.PI / 2; scene.add(road);
+  const beach = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.CITY_HALF * 2.2, 28), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 }));
+  beach.rotation.x = -Math.PI / 2; beach.position.set(0, 0.02, CONFIG.CITY_HALF + 8); scene.add(beach);
+
+  const bColors = [0x9a7b5c, 0x8c6d53, 0xb08968, 0x64748b, 0x7c6f64];
+  for (let gx = -CONFIG.CITY_HALF + 12; gx <= CONFIG.CITY_HALF - 12; gx += CONFIG.BLOCK_STEP) {
+    for (let gz = -CONFIG.CITY_HALF + 12; gz <= CONFIG.CITY_HALF - 12; gz += CONFIG.BLOCK_STEP) {
+      if (Math.abs(gx) < 16 && Math.abs(gz) < 16) continue;
+      const h = 10 + ((Math.abs(gx * 7 + gz * 13) % 5) * 4.5);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(13.5, h, 13.5), new THREE.MeshStandardMaterial({ color: bColors[Math.abs(gx + gz) % bColors.length], roughness: 0.85 }));
+      m.position.set(gx, h / 2, gz); scene.add(m);
+      buildings.push({ x: gx, z: gz, hw: 7.6, hd: 7.6 });
+    }
+  }
+
+  function buildVehicleMesh(spec) {
+    const g = new THREE.Group();
+    const col = save.settings.colorblind && spec.isEnemy ? 0xf59e0b : spec.color;
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.25 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+    if (spec.type === 'bike') {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 2.1), mat); f.position.y = 0.62;
+      const wF = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 10), dark); wF.rotation.z = Math.PI / 2; wF.position.set(0, 0.38, 0.85);
+      const wR = wF.clone(); wR.position.z = -0.85;
+      g.add(f, wF, wR);
+    } else {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 3.4), mat); c.position.y = 0.62;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.58, 1.75), new THREE.MeshStandardMaterial({ color: spec.type === 'cop' ? 0xf8fafc : col, roughness: 0.4 }));
+      cab.position.set(0, 1.18, -0.15);
+      g.add(c, cab);
+      if (spec.type === 'cop' || spec.isEnemy) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        bar.position.set(0, 1.54, -0.1); g.add(bar);
+      }
+    }
+    if (spec.scale) g.scale.setScalar(spec.scale);
+    return g;
+  }
+
+  function buildRunnerMesh(runner) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.96, 0.4), new THREE.MeshStandardMaterial({ color: runner.color }));
+    body.position.y = 0.96;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
+    head.position.y = 1.68;
+    g.add(body, head); return g;
+  }
+
+  const projPool = Array.from({ length: CONFIG.PROJ_POOL }, () => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    m.visible = false; scene.add(m); return { mesh: m, active: false, vx: 0, vz: 0, life: 0, dmg: 0, fromPlayer: true };
+  });
+  const partPool = Array.from({ length: CONFIG.PART_POOL }, () => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    m.visible = false; scene.add(m); return { mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0 };
+  });
+
+  function fireShot(x, z, ang, spd, dmg, fromPlayer) {
+    const p = projPool.find(it => !it.active); if (!p) return;
+    p.active = true; p.fromPlayer = fromPlayer; p.dmg = dmg; p.life = 1.5;
+    p.vx = Math.sin(ang) * spd; p.vz = Math.cos(ang) * spd;
+    p.mesh.material.color.setHex(fromPlayer ? 0xfef08a : 0xff4d8d);
+    p.mesh.position.set(x, 1.0, z); p.mesh.visible = true;
+  }
+  function burst(x, y, z, col, count = 10) {
+    let n = 0;
+    for (const p of partPool) {
+      if (p.active) continue;
+      p.active = true; p.life = 0.4;
+      p.vx = (Math.random() - 0.5) * 14; p.vy = 2 + Math.random() * 7; p.vz = (Math.random() - 0.5) * 14;
+      p.mesh.material.color.setHex(col); p.mesh.position.set(x, y, z); p.mesh.visible = true;
+      if (++n >= count) break;
+    }
+  }
+
+  let state = 'title', missionIdx = 0, runnerIdx = 0;
+  const worldGroup = new THREE.Group(); scene.add(worldGroup);
+  let player = null, parked = [], enemies = [], crates = [], ramps = [];
+  let checkpointMesh = null, checkpointPos = new THREE.Vector3(), checkpointsDone = 0;
+  let kills = 0, score = 0, missionCash = 0, wanted = 1, shake = 0, nitroTimer = 0, stuntCooldown = 0;
+  const keys = {}, pointer = new THREE.Vector2(), raycaster = new THREE.Raycaster();
+  let mouseDown = false, touchMove = { x: 0, y: 0 }, touchFire = false;
+
+  function clearWorld() {
+    while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
+    projPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+    partPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+    parked = []; enemies = []; crates = []; ramps = []; checkpointMesh = null;
+  }
+
+  function startMission(idx) {
+    AUDIO.init(); clearWorld();
+    missionIdx = idx; checkpointsDone = 0; kills = 0; score = 0; missionCash = 0;
+    wanted = Math.min(4, idx + 1);
+
+    const spec = VEHICLES.find(v => v.id === save.selectedVehicle) || VEHICLES[0];
+    const bike = buildVehicleMesh(spec); bike.position.set(0, 0, 4); worldGroup.add(bike);
+    const runnerMesh = buildRunnerMesh(RUNNERS[runnerIdx]); runnerMesh.position.set(0, 0, 4); runnerMesh.visible = false; worldGroup.add(runnerMesh);
+
+    const maxHp = spec.hp + save.upgrades.armor * 25;
+    player = { runnerMesh, inVehicle: { mesh: bike, spec }, hp: maxHp, maxHp, vy: 0, heading: 0, aim: 0, cd: 0,
+      dmg: 24 + save.upgrades.weapon * 8, fireRate: Math.max(0.14, 0.32 * Math.pow(0.92, save.upgrades.reload)) };
+
+    [[14, 0, VEHICLES[1]], [-14, 0, VEHICLES[2]], [0, -16, VEHICLES[3]]].forEach(([x, z, s]) => {
+      const m = buildVehicleMesh(s); m.position.set(x, 0, z); worldGroup.add(m); parked.push({ mesh: m, spec: s });
+    });
+
+    // Coastal stunt ramps
+    [[0, 28], [36, -24], [-36, -24]].forEach(([x, z]) => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(7, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+      r.rotation.x = -0.22; r.position.set(x, 0.5, z); worldGroup.add(r); ramps.push({ x, z });
+    });
+
+    // Destructible cash crates
+    [[8, 8], [-8, 8], [24, 0], [-24, 0], [0, -32]].forEach(([x, z]) => {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.8), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      c.position.set(x, 0.9, z); worldGroup.add(c); crates.push({ mesh: c, hp: 30 });
+    });
+
+    const mData = MISSIONS[idx], diff = CONFIG.DIFF[save.difficulty];
+    mData.enemies.forEach((k, i) => {
+      const arch = ENEMIES[k];
+      const em = buildVehicleMesh({ ...arch, type: k === 'boss' ? 'cop' : 'car', isEnemy: true });
+      const a = (i / mData.enemies.length) * Math.PI * 2;
+      em.position.set(Math.sin(a) * 34, 0, Math.cos(a) * 34); worldGroup.add(em);
+      enemies.push({ key: k, arch, mesh: em, hp: Math.round(arch.hp * diff.hp), maxHp: Math.round(arch.hp * diff.hp), dmg: Math.round(arch.dmg * diff.dmg), cd: 1, isBoss: k === 'boss' });
+    });
+
+    if (mData.mode === 'checkpoint') spawnCheckpoint();
+    hideAllScreens();
+    document.getElementById('hud').classList.remove('hidden');
+    if (isTouch()) document.getElementById('circ-controls').classList.remove('hidden');
+    state = 'playing'; updateHUD();
+  }
+
+  function spawnCheckpoint() {
+    if (checkpointMesh) worldGroup.remove(checkpointMesh);
+    const pts = [[0, -48], [48, -48], [48, 48], [-48, 48], [-48, 0]];
+    const [x, z] = pts[checkpointsDone % pts.length]; checkpointPos.set(x, 0, z);
+    checkpointMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 5, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    checkpointMesh.position.set(x, 2.5, z); worldGroup.add(checkpointMesh);
+  }
+
+  function showStuntToast(txt) {
+    const t = document.getElementById('stunt-toast'); t.textContent = txt; t.style.opacity = '1';
+    setTimeout(() => { t.style.opacity = '0'; }, 1200);
+  }
+
+  function swapRunner() {
+    runnerIdx = (runnerIdx + 1) % RUNNERS.length;
+    if (player) {
+      const pos = player.runnerMesh.position.clone();
+      const vis = player.runnerMesh.visible;
+      worldGroup.remove(player.runnerMesh);
+      player.runnerMesh = buildRunnerMesh(RUNNERS[runnerIdx]);
+      player.runnerMesh.position.copy(pos); player.runnerMesh.visible = vis;
+      worldGroup.add(player.runnerMesh);
+    }
+    updateHUD();
+  }
+
+  function toggleRide() {
+    if (!player) return;
+    if (player.inVehicle) {
+      const v = player.inVehicle;
+      player.runnerMesh.position.set(v.mesh.position.x + 1.8, 0, v.mesh.position.z);
+      player.runnerMesh.visible = true; parked.push(v); player.inVehicle = null;
+    } else {
+      const px = player.runnerMesh.position.x, pz = player.runnerMesh.position.z;
+      let idx = -1, best = 4.5;
+      parked.forEach((r, i) => { const d = Math.hypot(px - r.mesh.position.x, pz - r.mesh.position.z); if (d < best) { best = d; idx = i; } });
+      if (idx >= 0) { player.inVehicle = parked.splice(idx, 1)[0]; player.runnerMesh.visible = false; }
+    }
+    updateHUD();
+  }
+
+  function collideBuildings(pos, rad) {
+    const lim = CONFIG.CITY_HALF - rad;
+    pos.x = Math.max(-lim, Math.min(lim, pos.x)); pos.z = Math.max(-lim, Math.min(lim, pos.z));
+    for (const b of buildings) {
+      const dx = pos.x - b.x, dz = pos.z - b.z, ox = b.hw + rad - Math.abs(dx), oz = b.hd + rad - Math.abs(dz);
+      if (ox > 0 && oz > 0) { if (ox < oz) pos.x += dx > 0 ? ox : -ox; else pos.z += dz > 0 ? oz : -oz; }
+    }
+  }
+
+  function updateGame(dt) {
+    AUDIO.tickRadio(dt, true);
+    const active = player.inVehicle ? player.inVehicle.mesh : player.runnerMesh;
+    const runner = RUNNERS[runnerIdx];
+
+    let mx = 0, mz = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    if (Math.hypot(touchMove.x, touchMove.y) > 0.1) { mx = touchMove.x; mz = touchMove.y; }
+
+    const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
+    let gpFire = false;
+    if (gp) { if (Math.hypot(gp.axes[0], gp.axes[1]) > 0.18) { mx = gp.axes[0]; mz = gp.axes[1]; } gpFire = gp.buttons[7]?.pressed || gp.buttons[0]?.pressed; }
+
+    if (nitroTimer > 0) nitroTimer -= dt;
+    if (stuntCooldown > 0) stuntCooldown -= dt;
+    const boost = nitroTimer > 0 ? 1.45 : 1.0;
+    const spd = (player.inVehicle ? (player.inVehicle.spec.speed + save.upgrades.turbo * 1.8) : 12) * runner.spdMult * boost;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 0.01) {
+      mx /= Math.max(1, mag); mz /= Math.max(1, mag);
+      active.position.x += mx * spd * dt; active.position.z += mz * spd * dt;
+      player.heading = Math.atan2(mx, mz); active.rotation.y = player.heading;
+    }
+    collideBuildings(active.position, player.inVehicle ? 1.35 : 0.7);
+
+    // Stunt ramps + airtime physics
+    if (player.inVehicle && stuntCooldown <= 0) {
+      for (const r of ramps) {
+        if (Math.hypot(active.position.x - r.x, active.position.z - r.z) < 4.2 && active.position.y <= 0.1) {
+          player.vy = 10.5; stuntCooldown = 3.5;
+          save.cash += 75; missionCash += 75; score += 250;
+          unlockAch('stunt_pro'); AUDIO.pickup(); showStuntToast('STUNT RAMP +$75');
+        }
+      }
+    }
+    if (active.position.y > 0 || player.vy > 0) {
+      active.position.y += player.vy * dt; player.vy -= 26 * dt;
+      if (active.position.y <= 0) { active.position.y = 0; player.vy = 0; }
+    }
+
+    if (!isTouch() && !gp) {
+      raycaster.setFromCamera(pointer, camera);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) player.aim = Math.atan2(hit.x - active.position.x, hit.z - active.position.z);
+    } else if (mag > 0.1) player.aim = player.heading;
+
+    player.cd -= dt;
+    if ((mouseDown || keys['Space'] || touchFire || gpFire) && player.cd <= 0) {
+      player.cd = player.fireRate;
+      fireShot(active.position.x + Math.sin(player.aim) * 1.8, active.position.z + Math.cos(player.aim) * 1.8, player.aim, 42, player.dmg * runner.dmgMult, true);
+      AUDIO.shot(true);
+    }
+
+    const mData = MISSIONS[missionIdx];
+    if (mData.mode === 'checkpoint' && checkpointMesh) {
+      checkpointMesh.rotation.y += dt * 2.5;
+      if (Math.hypot(active.position.x - checkpointPos.x, active.position.z - checkpointPos.z) < 4.2) {
+        checkpointsDone++; score += 200; AUDIO.pickup();
+        if (checkpointsDone >= mData.checkpoints) { finishMission(true); return; }
+        spawnCheckpoint();
+      }
+    }
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dx = active.position.x - e.mesh.position.x, dz = active.position.z - e.mesh.position.z, dist = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+      e.mesh.rotation.y = ang;
+      if (dist > 8) { e.mesh.position.x += Math.sin(ang) * e.arch.speed * dt; e.mesh.position.z += Math.cos(ang) * e.arch.speed * dt; collideBuildings(e.mesh.position, 1.3 * (e.arch.scale || 1)); }
+      e.cd -= dt;
+      if (e.cd <= 0 && dist < 38) {
+        e.cd = e.arch.cd;
+        (e.isBoss ? [-0.2, 0, 0.2] : [0]).forEach(s => fireShot(e.mesh.position.x, e.mesh.position.z, ang + s, 26, e.dmg, false));
+        AUDIO.shot(false);
+      }
+    }
+
+    for (const p of projPool) {
+      if (!p.active) continue;
+      p.mesh.position.x += p.vx * dt; p.mesh.position.z += p.vz * dt; p.life -= dt;
+      let hit = p.life <= 0 || Math.abs(p.mesh.position.x) > CONFIG.CITY_HALF || Math.abs(p.mesh.position.z) > CONFIG.CITY_HALF;
+      if (!hit) for (const b of buildings) if (Math.abs(p.mesh.position.x - b.x) < b.hw && Math.abs(p.mesh.position.z - b.z) < b.hd) { hit = true; break; }
+      if (!hit && p.fromPlayer) {
+        for (let i = crates.length - 1; i >= 0; i--) {
+          const c = crates[i];
+          if (Math.hypot(p.mesh.position.x - c.mesh.position.x, p.mesh.position.z - c.mesh.position.z) < 1.5) {
+            c.hp -= p.dmg; hit = true; burst(c.mesh.position.x, 1, c.mesh.position.z, 0xfacc15, 6);
+            if (c.hp <= 0) { save.cash += 35; missionCash += 35; AUDIO.pickup(); worldGroup.remove(c.mesh); crates.splice(i, 1); }
+            break;
+          }
+        }
+        if (!hit) for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (Math.hypot(p.mesh.position.x - e.mesh.position.x, p.mesh.position.z - e.mesh.position.z) < 1.6 * (e.arch.scale || 1)) {
+            e.hp -= p.dmg; hit = true; burst(p.mesh.position.x, 1, p.mesh.position.z, 0xfacc15, 6);
+            if (e.hp <= 0) {
+              worldGroup.remove(e.mesh); enemies.splice(i, 1); kills++; wanted = Math.min(5, wanted + 1);
+              if (wanted >= 5) unlockAch('heat_5');
+              const mult = CONFIG.DIFF[save.difficulty].mult;
+              score += Math.round(e.arch.score * mult); const gain = Math.round(e.arch.cash * mult);
+              save.cash += gain; missionCash += gain;
+              burst(e.mesh.position.x, 1.2, e.mesh.position.z, 0xf97316, e.isBoss ? 28 : 14);
+              AUDIO.boom(e.isBoss); if (!save.settings.reducedMotion) shake = Math.max(shake, e.isBoss ? 0.35 : 0.15);
+              if (e.isBoss) unlockAch('kingpin');
+            }
+            break;
+          }
+        }
+      } else if (!hit && !p.fromPlayer && Math.hypot(p.mesh.position.x - active.position.x, p.mesh.position.z - active.position.z) < 1.45) {
+        player.hp -= p.dmg; AUDIO.boom(false); hit = true;
+        const f = document.getElementById('damage-flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 130);
+        if (!save.settings.reducedMotion) shake = Math.max(shake, 0.18);
+        if (player.hp <= 0) { finishMission(false); return; }
+      }
+      if (hit) { p.active = false; p.mesh.visible = false; }
+    }
+
+    for (const pt of partPool) {
+      if (!pt.active) continue;
+      pt.life -= dt; pt.vy -= 14 * dt; pt.mesh.position.x += pt.vx * dt; pt.mesh.position.y = Math.max(0.1, pt.mesh.position.y + pt.vy * dt); pt.mesh.position.z += pt.vz * dt;
+      if (pt.life <= 0) { pt.active = false; pt.mesh.visible = false; }
+    }
+
+    if ((mData.mode === 'eliminate' || mData.mode === 'boss') && enemies.length === 0) { finishMission(true); return; }
+
+    camera.position.lerp(new THREE.Vector3(active.position.x, 25 + active.position.y * 0.4, active.position.z + 20), 0.12);
+    if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * 0.6; camera.position.y += (Math.random() - 0.5) * 0.4; }
+    camera.lookAt(active.position.x, active.position.y, active.position.z);
+
+    drawRadar(active.position);
+    updateHUD();
+  }
+
+  function drawRadar(pos) {
+    const rc = document.getElementById('radar-canvas'); if (!rc) return;
+    const ctx = rc.getContext('2d'), scale = 0.85;
+    ctx.clearRect(0, 0, 92, 92);
+    ctx.save(); ctx.translate(46, 46);
+    if (checkpointMesh) {
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath(); ctx.arc(Math.max(-38, Math.min(38, (checkpointPos.x - pos.x) * scale)), Math.max(-38, Math.min(38, (checkpointPos.z - pos.z) * scale)), 4, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const e of enemies) {
+      ctx.fillStyle = e.isBoss ? '#facc15' : '#ff4d8d';
+      ctx.beginPath(); ctx.arc(Math.max(-38, Math.min(38, (e.mesh.position.x - pos.x) * scale)), Math.max(-38, Math.min(38, (e.mesh.position.z - pos.z) * scale)), e.isBoss ? 4.5 : 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function finishMission(win) {
+    state = 'results'; document.getElementById('hud').classList.add('hidden'); document.getElementById('circ-controls').classList.add('hidden');
+    const m = MISSIONS[missionIdx];
+    if (win) {
+      const bonus = Math.round(m.reward * CONFIG.DIFF[save.difficulty].mult);
+      save.cash += bonus; missionCash += bonus;
+      if (missionIdx + 2 > save.unlockedMissions) save.unlockedMissions = Math.min(MISSIONS.length, missionIdx + 2);
+      if (missionIdx === 0) unlockAch('first_ride');
+      document.getElementById('res-title').textContent = 'CONTRACT COMPLETE!';
+      document.getElementById('btn-res-next').classList.toggle('hidden', missionIdx >= MISSIONS.length - 1);
+    } else {
+      document.getElementById('res-title').textContent = 'WASTED / BUSTED';
+      document.getElementById('btn-res-next').classList.add('hidden');
+    }
+    if (score > save.highScore) save.highScore = score; persistSave();
+    document.getElementById('res-score').textContent = score; document.getElementById('res-kills').textContent = kills; document.getElementById('res-cash').textContent = '+$' + missionCash;
+    document.getElementById('screen-results').classList.remove('hidden');
+  }
+
+  function isTouch() { return 'ontouchstart' in window || navigator.maxTouchPoints > 0; }
+  function hideAllScreens() { ['screen-title','screen-missions','screen-garage','screen-settings','screen-tutorial','screen-achievements','screen-credits','screen-pause','screen-results'].forEach(id => document.getElementById(id).classList.add('hidden')); }
+  function updateHUD() {
+    if (!player) return;
+    document.getElementById('hud-runner').textContent = `${RUNNERS[runnerIdx].name} • ${player.inVehicle ? player.inVehicle.spec.name : 'FOOT'}`;
+    document.getElementById('hud-hp-txt').textContent = `${Math.max(0, Math.ceil(player.hp))}/${player.maxHp}`;
+    document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    document.getElementById('hud-cash').textContent = save.cash;
+    document.getElementById('hud-stars').textContent = '★'.repeat(wanted) + '☆'.repeat(5 - wanted);
+    const m = MISSIONS[missionIdx];
+    document.getElementById('hud-mission').textContent = `C0${missionIdx + 1}`;
+    document.getElementById('hud-obj').textContent = m.mode === 'checkpoint' ? `Checkpoints ${checkpointsDone}/${m.checkpoints}` : `Targets ${enemies.length}`;
+    const boss = enemies.find(e => e.isBoss);
+    document.getElementById('boss-hud').classList.toggle('hidden', !boss);
+    if (boss) { document.getElementById('boss-hp-txt').textContent = `${Math.max(0, Math.ceil(boss.hp))}/${boss.maxHp}`; document.getElementById('boss-hp-bar').style.width = `${(boss.hp / boss.maxHp) * 100}%`; }
+  }
+  function refreshTitle() { document.getElementById('title-best').textContent = save.highScore; document.getElementById('title-cash').textContent = '$' + save.cash; }
+
+  function renderMissions() {
+    const el = document.getElementById('mission-list'); el.innerHTML = '';
+    MISSIONS.forEach((m, i) => {
+      const open = i < save.unlockedMissions, c = document.createElement('div');
+      c.className = `rounded-xl p-3.5 border ${open ? 'border-pink-400/45 bg-white/5' : 'border-white/10 opacity-50'}`;
+      c.innerHTML = `<div class="text-xs text-cyan-300 font-bold">C0${i + 1} • $${m.reward}</div><div class="font-black text-white">${m.title}</div><div class="text-xs text-slate-300 mb-2">${m.desc}</div><button class="w-full rounded-lg py-1.5 text-xs font-bold ${open ? 'btn-vice' : 'bg-white/10'}" ${open ? '' : 'disabled'}>${open ? 'DEPLOY' : 'LOCKED'}</button>`;
+      if (open) c.querySelector('button').onclick = () => startMission(i); el.appendChild(c);
+    });
+  }
+  function renderGarage() {
+    document.getElementById('garage-cash').textContent = '$' + save.cash;
+    const rl = document.getElementById('ride-list'); rl.innerHTML = '';
+    VEHICLES.forEach(v => {
+      const owned = save.unlockedVehicles.includes(v.id), sel = save.selectedVehicle === v.id, c = document.createElement('div');
+      c.className = `rounded-xl p-3 border ${sel ? 'border-cyan-400 bg-cyan-500/10' : 'border-white/15 bg-white/5'}`;
+      c.innerHTML = `<div class="font-black text-sm">${v.name}</div><div class="text-xs text-slate-300 mb-2">SPD ${v.speed} • HP ${v.hp}</div><button class="w-full rounded-lg py-1.5 text-xs font-bold ${sel ? 'bg-cyan-400 text-slate-950' : owned ? 'btn-ghost' : 'btn-vice'}">${sel ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY ($${v.cost})`}</button>`;
+      c.querySelector('button').onclick = () => { if (owned) save.selectedVehicle = v.id; else if (save.cash >= v.cost) { save.cash -= v.cost; save.unlockedVehicles.push(v.id); save.selectedVehicle = v.id; } persistSave(); renderGarage(); };
+      rl.appendChild(c);
+    });
+    const ul = document.getElementById('upgrade-list'); ul.innerHTML = '';
+    UPGRADES.forEach(u => {
+      const lvl = save.upgrades[u.id], cost = u.base * (lvl + 1), max = lvl >= u.max, c = document.createElement('div');
+      c.className = 'rounded-xl p-3 border border-white/15 bg-white/5';
+      c.innerHTML = `<div class="flex justify-between text-xs font-bold"><span>${u.name}</span><span class="text-pink-400">Lv ${lvl}/${u.max}</span></div><div class="text-[11px] text-slate-300 mb-2">${u.desc}</div><button class="w-full rounded-lg py-1.5 text-xs font-bold ${max ? 'bg-white/10' : 'btn-vice'}" ${max ? 'disabled' : ''}>${max ? 'MAXED' : `UPGRADE ($${cost})`}</button>`;
+      if (!max) c.querySelector('button').onclick = () => { if (save.cash >= cost) { save.cash -= cost; save.upgrades[u.id]++; persistSave(); renderGarage(); } };
+      ul.appendChild(c);
+    });
+  }
+  function renderAchievements() {
+    const el = document.getElementById('ach-list'); el.innerHTML = '';
+    ACHIEVEMENTS.forEach(a => { const ok = save.achievements.includes(a.id), d = document.createElement('div'); d.className = `rounded-xl p-3 border ${ok ? 'border-cyan-400/60 bg-cyan-500/10' : 'border-white/10 opacity-60'}`; d.innerHTML = `<div class="font-bold text-sm">${ok ? '★ ' : '☆ '}${a.name}</div><div class="text-xs text-slate-300">${a.desc}</div>`; el.appendChild(d); });
+  }
+  function showPause(p) { if (p && state === 'playing') { state = 'paused'; document.getElementById('screen-pause').classList.remove('hidden'); } else if (!p && state === 'paused') { state = 'playing'; document.getElementById('screen-pause').classList.add('hidden'); } }
+
+  document.getElementById('btn-play').onclick = () => startMission(Math.min(save.unlockedMissions - 1, MISSIONS.length - 1));
+  document.getElementById('btn-missions').onclick = () => { hideAllScreens(); renderMissions(); document.getElementById('screen-missions').classList.remove('hidden'); };
+  document.getElementById('btn-garage').onclick = () => { hideAllScreens(); renderGarage(); document.getElementById('screen-garage').classList.remove('hidden'); };
+  document.getElementById('btn-tutorial').onclick = () => { hideAllScreens(); document.getElementById('screen-tutorial').classList.remove('hidden'); };
+  document.getElementById('btn-achievements').onclick = () => { hideAllScreens(); renderAchievements(); document.getElementById('screen-achievements').classList.remove('hidden'); };
+  document.getElementById('btn-credits').onclick = () => { hideAllScreens(); document.getElementById('screen-credits').classList.remove('hidden'); };
+  document.getElementById('circ-settings').onclick = () => { AUDIO.init(); document.getElementById('screen-settings').classList.remove('hidden'); };
+  document.getElementById('btn-pause').onclick = () => showPause(true);
+  document.getElementById('btn-resume').onclick = () => showPause(false);
+  document.getElementById('btn-restart').onclick = () => startMission(missionIdx);
+  document.getElementById('btn-quit').onclick = () => { state = 'title'; clearWorld(); hideAllScreens(); document.getElementById('hud').classList.add('hidden'); document.getElementById('circ-controls').classList.add('hidden'); refreshTitle(); document.getElementById('screen-title').classList.remove('hidden'); };
+  document.getElementById('btn-res-next').onclick = () => startMission(Math.min(MISSIONS.length - 1, missionIdx + 1));
+  document.getElementById('btn-res-menu').onclick = () => document.getElementById('btn-quit').click();
+  document.getElementById('btn-swap-runner').onclick = swapRunner;
+  document.getElementById('btn-radio').onclick = () => { save.radioChannel = (save.radioChannel + 1) % 3; document.getElementById('btn-radio').textContent = RADIO_NAMES[save.radioChannel]; persistSave(); };
+  document.getElementById('btn-mute').onclick = () => { save.settings.muted = !save.settings.muted; AUDIO.setVol(); document.getElementById('btn-mute').textContent = save.settings.muted ? '🔇' : '🔊'; persistSave(); };
+  document.getElementById('btn-fullscreen').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { document.getElementById(b.dataset.close).classList.add('hidden'); if (state === 'title') refreshTitle(); });
+  document.querySelectorAll('.diff-btn').forEach(b => b.onclick = () => { save.difficulty = b.dataset.diff; document.querySelectorAll('.diff-btn').forEach(x => x.className = x === b ? 'diff-btn btn-vice rounded px-3 py-1 font-bold' : 'diff-btn btn-ghost rounded px-3 py-1 font-bold'); persistSave(); });
+
+  document.getElementById('set-vol').value = Math.round(save.settings.volume * 100); document.getElementById('set-vol-lbl').textContent = Math.round(save.settings.volume * 100) + '%';
+  document.getElementById('set-vol').oninput = e => { save.settings.volume = e.target.value / 100; document.getElementById('set-vol-lbl').textContent = e.target.value + '%'; AUDIO.setVol(); persistSave(); };
+  document.getElementById('set-qual').value = save.settings.quality; document.getElementById('set-qual').onchange = e => { save.settings.quality = e.target.value; applyQuality(); persistSave(); };
+  document.getElementById('set-cb').checked = save.settings.colorblind; document.getElementById('set-cb').onchange = e => { save.settings.colorblind = e.target.checked; persistSave(); };
+  document.getElementById('set-rm').checked = save.settings.reducedMotion; document.getElementById('set-rm').onchange = e => { save.settings.reducedMotion = e.target.checked; persistSave(); };
+  document.getElementById('set-scale').value = String(save.settings.textScale); document.documentElement.style.setProperty('--font-scale', save.settings.textScale);
+  document.getElementById('set-scale').onchange = e => { save.settings.textScale = parseFloat(e.target.value); document.documentElement.style.setProperty('--font-scale', save.settings.textScale); persistSave(); };
+  document.getElementById('btn-reset').onclick = () => { if (confirm('Reset all progress?')) { save = structuredClone(DEFAULT_SAVE); persistSave(); location.reload(); } };
+
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Escape' || e.code === 'KeyP') showPause(state === 'playing');
+    if ((e.code === 'KeyF' || e.code === 'KeyE') && state === 'playing') toggleRide();
+    if (e.code === 'KeyQ' && state === 'playing') swapRunner();
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') nitroTimer = Math.max(nitroTimer, 0.8);
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('mousemove', e => { pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; });
+  window.addEventListener('mousedown', e => { if (state === 'playing' && e.button === 0) mouseDown = true; });
+  window.addEventListener('mouseup', () => { mouseDown = false; });
+  window.addEventListener('blur', () => { if (state === 'playing') showPause(true); });
+
+  const pad = document.getElementById('circ-pad'), knob = document.getElementById('circ-knob');
+  let jOn = false, jId = null;
+  pad.addEventListener('touchstart', e => { e.preventDefault(); jOn = true; jId = e.changedTouches[0].identifier; }, { passive: false });
+  pad.addEventListener('touchmove', e => {
+    if (!jOn) return; e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier !== jId) continue;
+      const r = pad.getBoundingClientRect(), dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const maxR = 38, d = Math.min(maxR, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+      knob.style.transform = `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px)`;
+      touchMove.x = (Math.cos(a) * d) / maxR; touchMove.y = (Math.sin(a) * d) / maxR;
+    }
+  }, { passive: false });
+  const endPad = () => { jOn = false; touchMove.x = 0; touchMove.y = 0; knob.style.transform = 'translate(0,0)'; };
+  pad.addEventListener('touchend', endPad); pad.addEventListener('touchcancel', endPad);
+  document.getElementById('circ-fire').addEventListener('touchstart', e => { e.preventDefault(); touchFire = true; }, { passive: false });
+  document.getElementById('circ-fire').addEventListener('touchend', () => { touchFire = false; });
+  document.getElementById('circ-ride').addEventListener('touchstart', e => { e.preventDefault(); toggleRide(); }, { passive: false });
+  document.getElementById('circ-nitro').addEventListener('touchstart', e => { e.preventDefault(); nitroTimer = 1.2; }, { passive: false });
+
+  refreshTitle();
+  document.getElementById('btn-radio').textContent = RADIO_NAMES[save.radioChannel] || RADIO_NAMES[0];
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(CONFIG.MAX_DT, (now - last) / 1000); last = now;
+    if (state === 'playing') updateGame(dt);
+    else if (state === 'title') { camera.position.x = Math.sin(now * 0.00025) * 30; camera.position.z = Math.cos(now * 0.00025) * 30; camera.position.y = 22; camera.lookAt(0, 2, 0); }
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
