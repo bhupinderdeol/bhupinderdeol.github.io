@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#12131a" />
+  <title>METRO VICE: 06 — 3D Open-World City Action</title>
+  <script src="https://cdn.tailwindcss.com/3.4.1"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+  <style>
+    :root {
+      --panel: rgba(16, 18, 26, 0.92);
+      --border: rgba(255, 110, 160, 0.42);
+      --pink: #ff4d8d;
+      --cyan: #22d3ee;
+      --gold: #facc15;
+      --font-scale: 1;
+    }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #12131a; color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: calc(16px * var(--font-scale));
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .btn-vice {
+      background: linear-gradient(135deg, #ff4d8d, #f97316);
+      color: #fff; font-weight: 800; letter-spacing: 0.04em;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-vice:hover { filter: brightness(1.12); }
+    .btn-vice:active { transform: scale(0.97); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #f8fafc;
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,0.16); }
+    .touch-zone { position: fixed; z-index: 30; pointer-events: auto; }
+    #joy-base {
+      left: 18px; bottom: 18px; width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(16,18,26,0.45); border: 2px solid rgba(34,211,238,0.6);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #joy-knob {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(34,211,238,0.85); box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+    }
+    .act-btn {
+      width: 72px; height: 72px; border-radius: 50%;
+      font-weight: 900; font-size: 0.78rem; letter-spacing: 0.04em;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid rgba(255,255,255,0.7);
+    }
+    #btn-touch-fire { right: 20px; bottom: 24px; background: rgba(255,77,141,0.82); }
+    #btn-touch-enter { right: 102px; bottom: 24px; background: rgba(34,211,238,0.8); color: #0f172a; }
+    #damage-flash {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle, transparent 48%, rgba(239, 68, 68, 0.55) 100%);
+      opacity: 0; transition: opacity 0.12s ease-out; z-index: 15;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="damage-flash"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="fixed inset-0 pointer-events-none hidden z-20 p-3 sm:p-4 flex flex-col justify-between">
+    <div class="flex items-start justify-between gap-2">
+      <!-- Health, Cash & Mode -->
+      <div class="panel rounded-xl px-3.5 py-2.5 min-w-[190px] sm:min-w-[235px]">
+        <div class="flex justify-between items-center text-xs font-bold uppercase tracking-wider">
+          <span id="hud-mode" class="text-cyan-300">ON FOOT</span>
+          <span id="hud-hp-txt" class="text-white">100/100</span>
+        </div>
+        <div class="w-full h-2.5 bg-black/60 rounded overflow-hidden mt-1">
+          <div id="hud-hp-bar" class="h-full bg-emerald-400 transition-all duration-100" style="width:100%"></div>
+        </div>
+        <div class="flex justify-between items-center text-xs mt-1.5">
+          <span class="text-emerald-300 font-bold">$<span id="hud-cash">0</span></span>
+          <span id="hud-stars" class="text-amber-300 tracking-widest font-black">☆☆☆☆☆</span>
+        </div>
+      </div>
+
+      <!-- Mission Objective -->
+      <div class="panel rounded-xl px-4 py-2 text-center hidden sm:block max-w-sm">
+        <div id="hud-mission-title" class="text-xs font-black uppercase tracking-widest text-pink-400">FREE ROAM</div>
+        <div id="hud-objective" class="text-sm font-bold text-white">Explore Metro Vice or start a contract</div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-hud-enter" class="panel rounded-lg px-2.5 py-2 text-xs font-bold text-cyan-300 hidden sm:inline-block" title="Enter/Exit Vehicle (F)">RIDE [F]</button>
+        <button id="btn-mute" class="panel rounded-lg px-2.5 py-2 text-xs font-bold">🔊</button>
+        <button id="btn-fullscreen" class="panel rounded-lg px-2.5 py-2 text-xs font-bold">⛶</button>
+        <button id="btn-pause" class="panel rounded-lg px-3 py-2 text-xs font-bold">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- Boss / Enforcer Health Bar -->
+    <div id="boss-hud" class="hidden self-center w-full max-w-md panel rounded-xl px-4 py-2 mb-2">
+      <div class="flex justify-between text-xs font-black uppercase tracking-wider text-pink-400">
+        <span id="boss-name">SYNDICATE ARMORED ENFORCER</span>
+        <span id="boss-hp-txt">600/600</span>
+      </div>
+      <div class="w-full h-3 bg-black/70 rounded overflow-hidden mt-1">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-pink-500 to-amber-400" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Mobile Objective Pill -->
+    <div class="sm:hidden text-center">
+      <span id="hud-obj-mobile" class="panel rounded-lg px-3 py-1 text-xs font-bold text-cyan-200">Explore Metro Vice</span>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls" class="hidden">
+    <div id="joy-base" class="touch-zone"><div id="joy-knob"></div></div>
+    <button id="btn-touch-enter" class="touch-zone act-btn">RIDE</button>
+    <button id="btn-touch-fire" class="touch-zone act-btn">FIRE</button>
+  </div>
+
+  <!-- Screen: Title Menu -->
+  <div id="screen-title" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45">
+    <div class="panel rounded-2xl p-6 sm:p-8 max-w-xl w-full text-center shadow-2xl">
+      <div class="inline-block px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-widest bg-pink-500/20 text-pink-300 border border-pink-500/40 mb-2">
+        Open-World Urban Action • Offline Ready
+      </div>
+      <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white mb-2">
+        METRO VICE <span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-cyan-300">06</span>
+      </h1>
+      <p class="text-sm text-slate-300 mb-6">
+        Inspired by classic Liberty & Vice street chases. Tear down sun-drenched avenues on a red sport-bike, commandeer rides, outrun 5-star patrol cruisers, and complete 5 syndicate contracts.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button id="btn-play" class="btn-vice rounded-xl py-3.5 text-base">PLAY CAMPAIGN</button>
+        <button id="btn-missions" class="btn-ghost rounded-xl py-3.5 text-base font-bold">MISSION SELECT</button>
+        <button id="btn-garage" class="btn-ghost rounded-xl py-3 text-sm font-bold">GARAGE & UPGRADES</button>
+        <button id="btn-settings" class="btn-ghost rounded-xl py-3 text-sm font-bold">SETTINGS & ACCESSIBILITY</button>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-4 text-xs text-slate-300 pt-3 border-t border-white/10">
+        <button id="btn-tutorial" class="hover:text-cyan-300 underline">Controls & Guide</button>
+        <button id="btn-achievements" class="hover:text-cyan-300 underline">Achievements</button>
+        <button id="btn-credits" class="hover:text-cyan-300 underline">Credits & Design Notes</button>
+      </div>
+      <div class="mt-3 text-xs text-slate-400">
+        Best Score: <strong id="title-highscore" class="text-cyan-300">0</strong> • Cash: <strong id="title-cash" class="text-emerald-300">$0</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen: Mission Select -->
+  <div id="screen-missions" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-5 sm:p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-black text-pink-400">CONTRACTS & MODES</h2>
+        <button data-close="screen-missions" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-bold">BACK</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-4 text-xs">
+        <span class="font-bold text-slate-300">DIFFICULTY:</span>
+        <button data-diff="rookie" class="diff-btn btn-ghost rounded px-3 py-1 font-bold">Rookie</button>
+        <button data-diff="street" class="diff-btn btn-vice rounded px-3 py-1 font-bold">Street</button>
+        <button data-diff="kingpin" class="diff-btn btn-ghost rounded px-3 py-1 font-bold">Kingpin</button>
+      </div>
+      <div id="mission-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Screen: Garage & Upgrades -->
+  <div id="screen-garage" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-5 sm:p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-2xl font-black text-cyan-300">GARAGE & UPGRADES</h2>
+          <div class="text-xs text-slate-300">Available Cash: <strong id="garage-cash" class="text-emerald-300">$0</strong></div>
+        </div>
+        <button data-close="screen-garage" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-bold">BACK</button>
+      </div>
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Starter Ride</h3>
+      <div id="ride-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"></div>
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Street Upgrades</h3>
+      <div id="upgrade-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Screen: Settings -->
+  <div id="screen-settings" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-5 sm:p-6 max-w-md w-full">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-black text-cyan-300">SETTINGS</h2>
+        <button data-close="screen-settings" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-bold">BACK</button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div>
+          <label class="flex justify-between mb-1"><span>Master Volume</span><span id="set-vol-label">70%</span></label>
+          <input id="set-volume" type="range" min="0" max="100" value="70" class="w-full accent-pink-500" />
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Graphics Quality</span>
+          <select id="set-quality" class="bg-black/60 border border-white/20 rounded px-2 py-1 text-xs">
+            <option value="low">Low (Max FPS)</option>
+            <option value="med" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Colorblind High-Contrast Mode</span>
+          <input id="set-colorblind" type="checkbox" class="w-4 h-4 accent-pink-500" />
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Reduced Motion (No Screen Shake)</span>
+          <input id="set-reduced-motion" type="checkbox" class="w-4 h-4 accent-pink-500" />
+        </div>
+        <div class="flex items-center justify-between">
+          <span>HUD Text Size</span>
+          <select id="set-text-scale" class="bg-black/60 border border-white/20 rounded px-2 py-1 text-xs">
+            <option value="0.9">Small</option>
+            <option value="1" selected>Normal</option>
+            <option value="1.15">Large</option>
+          </select>
+        </div>
+        <div class="pt-3 border-t border-white/10">
+          <button id="btn-reset-save" class="w-full rounded-lg py-2 text-xs font-bold bg-red-900/60 hover:bg-red-800/80 border border-red-500/40">RESET ALL PROGRESS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen: Tutorial -->
+  <div id="screen-tutorial" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-6 max-w-md w-full">
+      <h2 class="text-xl font-black text-cyan-300 mb-3">HOW TO PLAY</h2>
+      <ul class="text-sm text-slate-200 space-y-2 mb-5 list-disc pl-5">
+        <li><strong>Drive / Walk:</strong> <kbd class="px-1.5 py-0.5 bg-white/10 rounded">WASD</kbd> / Arrow keys, Left Touch Stick, or Gamepad Left Stick.</li>
+        <li><strong>Enter / Exit Vehicle:</strong> Press <kbd class="px-1.5 py-0.5 bg-white/10 rounded">F</kbd> or <kbd class="px-1.5 py-0.5 bg-white/10 rounded">E</kbd> (or tap <strong>RIDE</strong>) near any parked bike or car.</li>
+        <li><strong>Aim & Fire:</strong> Aim with Mouse (or movement direction on touch) and press Left-Click / <kbd class="px-1.5 py-0.5 bg-white/10 rounded">Space</kbd> / <strong>FIRE</strong>.</li>
+        <li><strong>Wanted Heat:</strong> Taking down rival cars or cruisers raises your 5-star heat. Reach glowing <strong>Cyan Checkpoints</strong> or eliminate targets to clear contracts!</li>
+      </ul>
+      <button data-close="screen-tutorial" class="btn-vice w-full rounded-xl py-2.5 font-bold">LET'S ROLL</button>
+    </div>
+  </div>
+
+  <!-- Screen: Achievements -->
+  <div id="screen-achievements" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-6 max-w-lg w-full max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-black text-pink-400">ACHIEVEMENTS</h2>
+        <button data-close="screen-achievements" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-bold">BACK</button>
+      </div>
+      <div id="achievement-list" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Screen: Credits -->
+  <div id="screen-credits" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-6 max-w-lg w-full text-sm text-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-black text-cyan-300">CREDITS & DESIGN NOTES</h2>
+        <button data-close="screen-credits" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-bold">BACK</button>
+      </div>
+      <p class="mb-3"><strong>METRO VICE: 06</strong> is an original open-world city chase tribute built in a single standalone HTML file with Three.js, Tailwind CSS, and procedural Web Audio synthesis.</p>
+      <p class="text-xs text-slate-400">Inspired by classic PSP/mobile open-world crime-action aesthetics (red sport-bike street chases, black-and-gold city cruisers, stylized low-poly mid-rise blocks) blended with vibrant coastal neon.</p>
+    </div>
+  </div>
+
+  <!-- Screen: Pause -->
+  <div id="screen-pause" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/65">
+    <div class="panel rounded-2xl p-6 max-w-xs w-full text-center">
+      <h2 class="text-2xl font-black text-cyan-300 mb-4">PAUSED</h2>
+      <div class="space-y-2.5">
+        <button id="btn-resume" class="btn-vice w-full rounded-xl py-2.5">RESUME</button>
+        <button id="btn-restart" class="btn-ghost w-full rounded-xl py-2.5 font-bold">RESTART CONTRACT</button>
+        <button id="btn-quit" class="btn-ghost w-full rounded-xl py-2.5 font-bold">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen: Results -->
+  <div id="screen-results" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70">
+    <div class="panel rounded-2xl p-6 max-w-sm w-full text-center">
+      <h2 id="res-title" class="text-3xl font-black text-cyan-300 mb-1">CONTRACT COMPLETE!</h2>
+      <p id="res-sub" class="text-xs uppercase tracking-widest text-slate-300 mb-4">Street Rep Increased</p>
+      <div class="bg-black/45 rounded-xl p-4 mb-5 space-y-1.5 text-sm">
+        <div class="flex justify-between"><span>Score</span><strong id="res-score" class="text-white">0</strong></div>
+        <div class="flex justify-between"><span>Takedowns</span><strong id="res-kills" class="text-white">0</strong></div>
+        <div class="flex justify-between"><span>Cash Earned</span><strong id="res-cash" class="text-emerald-300">+$0</strong></div>
+      </div>
+      <div class="space-y-2.5">
+        <button id="btn-res-next" class="btn-vice w-full rounded-xl py-3">NEXT CONTRACT</button>
+        <button id="btn-res-menu" class="btn-ghost w-full rounded-xl py-2.5 font-bold">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+   * 1. CONFIG
+   * ===================================================================== */
+  const CONFIG = {
+    CITY_HALF: 96,
+    BLOCK_STEP: 24,
+    MAX_DT: 0.05,
+    PROJ_POOL: 90,
+    PART_POOL: 130,
+    DIFF: {
+      rookie:  { enemyHp: 0.8, enemyDmg: 0.7, rewardMult: 0.9 },
+      street:  { enemyHp: 1.0, enemyDmg: 1.0, rewardMult: 1.0 },
+      kingpin: { enemyHp: 1.35, enemyDmg: 1.3, rewardMult: 1.5 }
+    }
+  };
+
+  /* =====================================================================
+   * 2. DATA (Vehicles, Missions, Upgrades, Achievements)
+   * ===================================================================== */
+  const VEHICLES = [
+    { id: 'pcj600',   name: 'Red PCJ-600 Bike', type: 'bike', speed: 24, turn: 3.4, hp: 115, color: 0xe11d48, cost: 0 },
+    { id: 'stinger',  name: 'Vice Stinger GT',  type: 'car',  speed: 22, turn: 2.7, hp: 165, color: 0x06b6d4, cost: 250 },
+    { id: 'banshee',  name: 'Sunset Banshee',   type: 'car',  speed: 26, turn: 2.9, hp: 150, color: 0xf97316, cost: 450 },
+    { id: 'enforcer', name: 'LCPD Cruiser',     type: 'cop',  speed: 21, turn: 2.5, hp: 230, color: 0x1e293b, cost: 650 }
+  ];
+
+  const ENEMY_ARCHETYPES = {
+    patrol:      { name: 'City Patrol Cruiser', hp: 70,  speed: 14, fireRate: 1.5, damage: 10, score: 120, cash: 25, color: 0x1e293b, scale: 1.0 },
+    interceptor: { name: 'Vice Interceptor',    hp: 95,  speed: 18, fireRate: 1.2, damage: 14, score: 200, cash: 40, color: 0x334155, scale: 1.05 },
+    gangcar:     { name: 'Rival Muscle Car',    hp: 85,  speed: 16, fireRate: 1.35,damage: 13, score: 170, cash: 35, color: 0x7c2d12, scale: 1.0 },
+    swat:        { name: 'Armored SWAT Van',    hp: 180, speed: 11, fireRate: 1.6, damage: 18, score: 320, cash: 65, color: 0x0f172a, scale: 1.25 },
+    boss:        { name: 'Syndicate Enforcer Rig', hp: 650, speed: 12.5, fireRate: 0.85, damage: 20, score: 1500, cash: 350, color: 0x881337, scale: 1.65 }
+  };
+
+  const MISSIONS = [
+    { id: 0, title: 'Liberty Express Run', mode: 'checkpoint', desc: 'Ride the Red PCJ-600 through 4 downtown checkpoints.', checkpoints: 4, enemies: ['patrol','patrol'], reward: 120 },
+    { id: 1, title: 'Neon Strip Heat',     mode: 'eliminate',  desc: 'Take down 4 rival street cruisers along Ocean Drive.', targetKills: 4, enemies: ['gangcar','gangcar','patrol','patrol'], reward: 180 },
+    { id: 2, title: 'Bridge Getaway',      mode: 'checkpoint', desc: 'Outrun high-speed interceptors across 5 checkpoints.', checkpoints: 5, enemies: ['interceptor','interceptor','patrol'], reward: 240 },
+    { id: 3, title: 'Lockdown Breakout',   mode: 'eliminate',  desc: 'Smash through 5 heavy patrol & SWAT units.', targetKills: 5, enemies: ['swat','interceptor','interceptor','patrol','gangcar'], reward: 320 },
+    { id: 4, title: 'Vice 06 Finale',      mode: 'boss',       desc: 'Destroy the Syndicate Armored Enforcer Rig!', targetKills: 1, enemies: ['boss','interceptor','swat'], reward: 500 }
+  ];
+
+  const UPGRADES = [
+    { id: 'armor',  name: 'Kevlar & Chassis', desc: '+25 Max HP per level',     baseCost: 80, max: 5 },
+    { id: 'turbo',  name: 'Nitro Injection',  desc: '+1.8 Top Speed per level', baseCost: 90, max: 5 },
+    { id: 'weapon', name: 'Heavy SMG / Cannon',desc: '+8 Shot Damage per level',baseCost: 100, max: 5 },
+    { id: 'reload', name: 'Rapid Trigger',    desc: '-8% Fire Cooldown/lvl',   baseCost: 100, max: 5 }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'first_ride', name: 'Street Rookie',  desc: 'Complete Contract 1.' },
+    { id: 'heat_5',     name: 'Most Wanted',    desc: 'Reach 5 Wanted Stars.' },
+    { id: 'collector',  name: 'Garage Collector',desc: 'Unlock a new vehicle in the Garage.' },
+    { id: 'kingpin',    name: 'Vice Kingpin',   desc: 'Defeat the Syndicate Enforcer Rig.' }
+  ];
+
+  /* =====================================================================
+   * 3. SAVE (localStorage wrapped in try/catch)
+   * ===================================================================== */
+  const DEFAULT_SAVE = {
+    cash: 0,
+    highScore: 0,
+    unlockedMissions: 1,
+    unlockedVehicles: ['pcj600'],
+    selectedVehicle: 'pcj600',
+    upgrades: { armor: 0, turbo: 0, weapon: 0, reload: 0 },
+    achievements: [],
+    difficulty: 'street',
+    settings: { volume: 0.7, muted: false, quality: 'med', colorblind: false, reducedMotion: false, textScale: 1 }
+  };
+
+  let save = loadSave();
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem('metrovice06_v1');
+      if (!raw) return structuredClone(DEFAULT_SAVE);
+      const p = JSON.parse(raw);
+      return { ...structuredClone(DEFAULT_SAVE), ...p,
+        upgrades: { ...DEFAULT_SAVE.upgrades, ...(p.upgrades || {}) },
+        settings: { ...DEFAULT_SAVE.settings, ...(p.settings || {}) }
+      };
+    } catch { return structuredClone(DEFAULT_SAVE); }
+  }
+  function persistSave() {
+    try { localStorage.setItem('metrovice06_v1', JSON.stringify(save)); } catch {}
+  }
+  function unlockAch(id) {
+    if (!save.achievements.includes(id)) { save.achievements.push(id); persistSave(); }
+  }
+
+  /* =====================================================================
+   * 4. AUDIO (Web Audio Synth SFX + Pulse)
+   * ===================================================================== */
+  const AUDIO = {
+    ctx: null, gain: null, beat: 0,
+    init() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.gain = this.ctx.createGain();
+      this.gain.gain.value = save.settings.muted ? 0 : save.settings.volume;
+      this.gain.connect(this.ctx.destination);
+    },
+    setVol() { if (this.gain) this.gain.gain.value = save.settings.muted ? 0 : save.settings.volume; },
+    shot(player = true) {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+      osc.type = player ? 'square' : 'sawtooth';
+      osc.frequency.setValueAtTime(player ? 240 : 170, t);
+      osc.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+      g.gain.setValueAtTime(player ? 0.16 : 0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      osc.connect(g); g.connect(this.gain);
+      osc.start(t); osc.stop(t + 0.11);
+    },
+    boom(big = false) {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime, dur = big ? 0.45 : 0.22;
+      const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = this.ctx.createBufferSource(); src.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(big ? 0.35 : 0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(g); g.connect(this.gain); src.start(t);
+    },
+    pickup() {
+      if (!this.ctx || save.settings.muted) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(580, t);
+      osc.frequency.exponentialRampToValueAtTime(980, t + 0.1);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(g); g.connect(this.gain); osc.start(t); osc.stop(t + 0.12);
+    },
+    tick(dt, active) {
+      if (!active || !this.ctx || save.settings.muted) return;
+      this.beat -= dt;
+      if (this.beat <= 0) {
+        this.beat = 0.42;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(75, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        g.gain.setValueAtTime(0.06, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        osc.connect(g); g.connect(this.gain); osc.start(t); osc.stop(t + 0.14);
+      }
+    }
+  };
+
+  /* =====================================================================
+   * 5. ENGINE (Three.js City World, Pools, Resize, Context Loss)
+   * ===================================================================== */
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x60a5fa);
+  scene.fog = new THREE.Fog(0x7dd3fc, 55, 145);
+
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 220);
+  camera.position.set(0, 26, 22);
+
+  scene.add(new THREE.HemisphereLight(0xfff7ed, 0x334155, 0.95));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.15);
+  sun.position.set(35, 65, 25);
+  scene.add(sun);
+
+  function applyQuality() {
+    const q = save.settings.quality;
+    renderer.setPixelRatio(q === 'low' ? 1 : q === 'med' ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(devicePixelRatio || 1, 2));
+  }
+  applyQuality();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state = 'paused'; showPause(true); });
+
+  // Static City Asphalt + Mid-Rise Brick/Neon Buildings
+  const buildings = [];
+  const asphalt = new THREE.Mesh(
+    new THREE.PlaneGeometry(CONFIG.CITY_HALF * 2.2, CONFIG.CITY_HALF * 2.2),
+    new THREE.MeshStandardMaterial({ color: 0x2b2e38, roughness: 0.92 })
+  );
+  asphalt.rotation.x = -Math.PI / 2;
+  scene.add(asphalt);
+
+  const buildingPalette = [0x9a7b5c, 0x8c6d53, 0xb08968, 0x64748b, 0x7c6f64];
+  for (let gx = -CONFIG.CITY_HALF + 12; gx <= CONFIG.CITY_HALF - 12; gx += CONFIG.BLOCK_STEP) {
+    for (let gz = -CONFIG.CITY_HALF + 12; gz <= CONFIG.CITY_HALF - 12; gz += CONFIG.BLOCK_STEP) {
+      if (Math.abs(gx) < 16 && Math.abs(gz) < 16) continue; // central plaza
+      const w = 13.5, d = 13.5;
+      const h = 10 + ((Math.abs(gx * 7 + gz * 13) % 5) * 4.5);
+      const col = buildingPalette[Math.abs(gx + gz) % buildingPalette.length];
+      const bMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })
+      );
+      bMesh.position.set(gx, h / 2, gz);
+      scene.add(bMesh);
+      buildings.push({ x: gx, z: gz, hw: w / 2 + 0.9, hd: d / 2 + 0.9 });
+    }
+  }
+
+  /* =====================================================================
+   * 6. ENTITIES (Procedural Vehicles, Character, Pools)
+   * ===================================================================== */
+  function buildVehicleMesh(spec) {
+    const g = new THREE.Group();
+    const col = save.settings.colorblind && spec.isEnemy ? 0xf59e0b : spec.color;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.25 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+
+    if (spec.type === 'bike') {
+      // Iconic Red Sport-Bike silhouette from uploaded screenshot
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 2.1), bodyMat);
+      frame.position.y = 0.62;
+      const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.85), bodyMat);
+      fairing.position.set(0, 0.82, 0.65);
+      const wF = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 12), darkMat);
+      wF.rotation.z = Math.PI / 2; wF.position.set(0, 0.38, 0.85);
+      const wR = wF.clone(); wR.position.z = -0.85;
+      g.add(frame, fairing, wF, wR);
+    } else {
+      // Car / Cruiser / SWAT Van
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 3.4), bodyMat);
+      chassis.position.y = 0.62;
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 0.58, 1.75),
+        new THREE.MeshStandardMaterial({ color: spec.type === 'cop' ? 0xf8fafc : col, roughness: 0.4 })
+      );
+      cabin.position.set(0, 1.18, -0.15);
+      g.add(chassis, cabin);
+      if (spec.type === 'cop' || spec.isEnemy) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.16, 0.25),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        bar.position.set(0, 1.54, -0.1);
+        g.add(bar);
+      }
+    }
+    if (spec.scale) g.scale.setScalar(spec.scale);
+    return g;
+  }
+
+  function buildPlayerCharacter() {
+    const g = new THREE.Group();
+    const suit = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.95, 0.38), suit);
+    torso.position.y = 0.95;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skin);
+    head.position.y = 1.68;
+    g.add(torso, head);
+    return g;
+  }
+
+  // Projectile & Particle Pools
+  const projPool = [];
+  const pGeo = new THREE.SphereGeometry(0.2, 6, 6);
+  for (let i = 0; i < CONFIG.PROJ_POOL; i++) {
+    const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    m.visible = false; scene.add(m);
+    projPool.push({ mesh: m, active: false, vx: 0, vz: 0, life: 0, dmg: 0, fromPlayer: true });
+  }
+  const partPool = [];
+  const ptGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26);
+  for (let i = 0; i < CONFIG.PART_POOL; i++) {
+    const m = new THREE.Mesh(ptGeo, new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    m.visible = false; scene.add(m);
+    partPool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0 });
+  }
+
+  function fireShot(x, z, ang, spd, dmg, fromPlayer) {
+    const p = projPool.find(it => !it.active);
+    if (!p) return;
+    p.active = true; p.fromPlayer = fromPlayer; p.dmg = dmg; p.life = 1.6;
+    p.vx = Math.sin(ang) * spd; p.vz = Math.cos(ang) * spd;
+    p.mesh.material.color.setHex(fromPlayer ? 0xfef08a : 0xff4d8d);
+    p.mesh.position.set(x, 1.0, z); p.mesh.visible = true;
+  }
+
+  function burst(x, y, z, col, count = 10) {
+    let n = 0;
+    for (const p of partPool) {
+      if (p.active) continue;
+      p.active = true; p.life = 0.4;
+      p.vx = (Math.random() - 0.5) * 14; p.vy = 2 + Math.random() * 7; p.vz = (Math.random() - 0.5) * 14;
+      p.mesh.material.color.setHex(col);
+      p.mesh.position.set(x, y, z); p.mesh.visible = true;
+      if (++n >= count) break;
+    }
+  }
+
+  /* =====================================================================
+   * 7. GAMEPLAY, AI & MISSIONS
+   * ===================================================================== */
+  let state = 'title';
+  let missionIdx = 0;
+  let missionGroup = new THREE.Group();
+  scene.add(missionGroup);
+
+  let player = null;
+  let parkedRides = [];
+  let enemies = [];
+  let checkpointMesh = null;
+  let checkpointPos = new THREE.Vector3();
+  let checkpointsDone = 0;
+  let kills = 0;
+  let score = 0;
+  let missionCash = 0;
+  let wantedStars = 1;
+  let shake = 0;
+
+  const keys = {};
+  const pointer = new THREE.Vector2();
+  const raycaster = new THREE.Raycaster();
+  let mouseDown = false, touchMove = { x: 0, y: 0 }, touchFire = false;
+
+  function clearMission() {
+    while (missionGroup.children.length) missionGroup.remove(missionGroup.children[0]);
+    projPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+    partPool.forEach(p => { p.active = false; p.mesh.visible = false; });
+    parkedRides = []; enemies = []; checkpointMesh = null;
+  }
+
+  function startMission(idx) {
+    AUDIO.init();
+    clearMission();
+    missionIdx = idx;
+    checkpointsDone = 0; kills = 0; score = 0; missionCash = 0;
+    wantedStars = idx === 0 ? 1 : Math.min(4, idx + 1);
+
+    const starterSpec = VEHICLES.find(v => v.id === save.selectedVehicle) || VEHICLES[0];
+    const startBikeMesh = buildVehicleMesh(starterSpec);
+    startBikeMesh.position.set(0, 0, 4);
+    missionGroup.add(startBikeMesh);
+
+    const charMesh = buildPlayerCharacter();
+    charMesh.position.set(0, 0, 4);
+    missionGroup.add(charMesh);
+
+    const maxHp = starterSpec.hp + save.upgrades.armor * 25;
+    player = {
+      charMesh,
+      inVehicle: { mesh: startBikeMesh, spec: starterSpec },
+      hp: maxHp, maxHp,
+      heading: 0,
+      aimAngle: 0,
+      cooldown: 0,
+      damage: 24 + save.upgrades.weapon * 8,
+      fireRate: Math.max(0.14, 0.34 * Math.pow(0.92, save.upgrades.reload))
+    };
+    charMesh.visible = false;
+
+    // Extra parked street rides around the city
+    [[14, 0, VEHICLES[1]], [-14, 0, VEHICLES[2]], [0, -16, VEHICLES[3]]].forEach(([x, z, spec]) => {
+      const m = buildVehicleMesh(spec);
+      m.position.set(x, 0, z);
+      missionGroup.add(m);
+      parkedRides.push({ mesh: m, spec });
+    });
+
+    // Spawn enemies for mission
+    const mData = MISSIONS[idx];
+    const diff = CONFIG.DIFF[save.difficulty];
+    mData.enemies.forEach((key, i) => {
+      const arch = ENEMY_ARCHETYPES[key];
+      const eMesh = buildVehicleMesh({ ...arch, type: key === 'boss' ? 'cop' : 'car', isEnemy: true });
+      const ang = (i / mData.enemies.length) * Math.PI * 2;
+      eMesh.position.set(Math.sin(ang) * 34, 0, Math.cos(ang) * 34);
+      missionGroup.add(eMesh);
+      enemies.push({
+        key, arch, mesh: eMesh,
+        hp: Math.round(arch.hp * diff.enemyHp),
+        maxHp: Math.round(arch.hp * diff.enemyHp),
+        dmg: Math.round(arch.damage * diff.enemyDmg),
+        cd: 1.0 + Math.random(),
+        isBoss: key === 'boss'
+      });
+    });
+
+    if (mData.mode === 'checkpoint') spawnNextCheckpoint();
+
+    hideAllScreens();
+    document.getElementById('hud').classList.remove('hidden');
+    if (isTouch()) document.getElementById('touch-controls').classList.remove('hidden');
+    state = 'playing';
+    updateHUD();
+  }
+
+  function spawnNextCheckpoint() {
+    if (checkpointMesh) missionGroup.remove(checkpointMesh);
+    const spots = [[0, -48], [48, -48], [48, 48], [-48, 48], [-48, 0]];
+    const [cx, cz] = spots[checkpointsDone % spots.length];
+    checkpointPos.set(cx, 0, cz);
+    checkpointMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 3.2, 5, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    checkpointMesh.position.set(cx, 2.5, cz);
+    missionGroup.add(checkpointMesh);
+  }
+
+  function toggleVehicle() {
+    if (!player) return;
+    if (player.inVehicle) {
+      const v = player.inVehicle;
+      player.charMesh.position.set(v.mesh.position.x + 1.8, 0, v.mesh.position.z);
+      player.charMesh.visible = true;
+      parkedRides.push(v);
+      player.inVehicle = null;
+    } else {
+      const px = player.charMesh.position.x, pz = player.charMesh.position.z;
+      let bestIdx = -1, bestD = 4.2;
+      parkedRides.forEach((r, i) => {
+        const d = Math.hypot(px - r.mesh.position.x, pz - r.mesh.position.z);
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      });
+      if (bestIdx >= 0) {
+        player.inVehicle = parkedRides.splice(bestIdx, 1)[0];
+        player.charMesh.visible = false;
+      }
+    }
+    updateHUD();
+  }
+
+  function collideBuildings(pos, radius) {
+    const lim = CONFIG.CITY_HALF - radius;
+    pos.x = Math.max(-lim, Math.min(lim, pos.x));
+    pos.z = Math.max(-lim, Math.min(lim, pos.z));
+    for (const b of buildings) {
+      const dx = pos.x - b.x, dz = pos.z - b.z;
+      const ox = (b.hw + radius) - Math.abs(dx);
+      const oz = (b.hd + radius) - Math.abs(dz);
+      if (ox > 0 && oz > 0) {
+        if (ox < oz) pos.x += dx > 0 ? ox : -ox;
+        else pos.z += dz > 0 ? oz : -oz;
+      }
+    }
+  }
+
+  function updateGame(dt) {
+    AUDIO.tick(dt, true);
+    const activeMesh = player.inVehicle ? player.inVehicle.mesh : player.charMesh;
+
+    // Input
+    let mx = 0, mz = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    if (Math.hypot(touchMove.x, touchMove.y) > 0.1) { mx = touchMove.x; mz = touchMove.y; }
+
+    const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
+    let gpFire = false;
+    if (gp) {
+      if (Math.hypot(gp.axes[0], gp.axes[1]) > 0.18) { mx = gp.axes[0]; mz = gp.axes[1]; }
+      gpFire = gp.buttons[7]?.pressed || gp.buttons[0]?.pressed;
+    }
+
+    const mag = Math.hypot(mx, mz);
+    const spd = player.inVehicle ? (player.inVehicle.spec.speed + save.upgrades.turbo * 1.8) : 11.5;
+    if (mag > 0.01) {
+      mx /= Math.max(1, mag); mz /= Math.max(1, mag);
+      activeMesh.position.x += mx * spd * dt;
+      activeMesh.position.z += mz * spd * dt;
+      player.heading = Math.atan2(mx, mz);
+      activeMesh.rotation.y = player.heading;
+    }
+    collideBuildings(activeMesh.position, player.inVehicle ? 1.35 : 0.7);
+
+    // Aiming
+    if (!isTouch() && !gp) {
+      raycaster.setFromCamera(pointer, camera);
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) {
+        player.aimAngle = Math.atan2(hit.x - activeMesh.position.x, hit.z - activeMesh.position.z);
+      }
+    } else if (mag > 0.1) {
+      player.aimAngle = player.heading;
+    }
+
+    // Firing
+    player.cooldown -= dt;
+    if ((mouseDown || keys['Space'] || touchFire || gpFire) && player.cooldown <= 0) {
+      player.cooldown = player.fireRate;
+      fireShot(
+        activeMesh.position.x + Math.sin(player.aimAngle) * 1.8,
+        activeMesh.position.z + Math.cos(player.aimAngle) * 1.8,
+        player.aimAngle, 42, player.damage, true
+      );
+      AUDIO.shot(true);
+    }
+
+    // Checkpoint check
+    const mData = MISSIONS[missionIdx];
+    if (mData.mode === 'checkpoint' && checkpointMesh) {
+      checkpointMesh.rotation.y += dt * 2.5;
+      if (Math.hypot(activeMesh.position.x - checkpointPos.x, activeMesh.position.z - checkpointPos.z) < 4.2) {
+        checkpointsDone++;
+        score += 200;
+        AUDIO.pickup();
+        if (checkpointsDone >= mData.checkpoints) { finishMission(true); return; }
+        spawnNextCheckpoint();
+      }
+    }
+
+    // Enemy Pursuit AI
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dx = activeMesh.position.x - e.mesh.position.x;
+      const dz = activeMesh.position.z - e.mesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      const ang = Math.atan2(dx, dz);
+      e.mesh.rotation.y = ang;
+      if (dist > 8) {
+        e.mesh.position.x += Math.sin(ang) * e.arch.speed * dt;
+        e.mesh.position.z += Math.cos(ang) * e.arch.speed * dt;
+        collideBuildings(e.mesh.position, 1.3 * (e.arch.scale || 1));
+      }
+      e.cd -= dt;
+      if (e.cd <= 0 && dist < 38) {
+        e.cd = e.arch.fireRate;
+        const spread = e.isBoss ? [-0.2, 0, 0.2] : [0];
+        spread.forEach(s => fireShot(e.mesh.position.x, e.mesh.position.z, ang + s, 26, e.dmg, false));
+        AUDIO.shot(false);
+      }
+    }
+
+    // Projectiles
+    for (const p of projPool) {
+      if (!p.active) continue;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.life -= dt;
+      let hit = p.life <= 0 || Math.abs(p.mesh.position.x) > CONFIG.CITY_HALF || Math.abs(p.mesh.position.z) > CONFIG.CITY_HALF;
+
+      if (!hit) {
+        for (const b of buildings) {
+          if (Math.abs(p.mesh.position.x - b.x) < b.hw && Math.abs(p.mesh.position.z - b.z) < b.hd) { hit = true; break; }
+        }
+      }
+
+      if (!hit && p.fromPlayer) {
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (Math.hypot(p.mesh.position.x - e.mesh.position.x, p.mesh.position.z - e.mesh.position.z) < 1.6 * (e.arch.scale || 1)) {
+            e.hp -= p.dmg;
+            burst(p.mesh.position.x, 1, p.mesh.position.z, 0xfacc15, 6);
+            hit = true;
+            if (e.hp <= 0) {
+              missionGroup.remove(e.mesh);
+              enemies.splice(i, 1);
+              kills++;
+              wantedStars = Math.min(5, wantedStars + 1);
+              if (wantedStars >= 5) unlockAch('heat_5');
+              const mult = CONFIG.DIFF[save.difficulty].rewardMult;
+              score += Math.round(e.arch.score * mult);
+              const gain = Math.round(e.arch.cash * mult);
+              missionCash += gain; save.cash += gain;
+              burst(e.mesh.position.x, 1.2, e.mesh.position.z, 0xf97316, e.isBoss ? 28 : 14);
+              AUDIO.boom(e.isBoss);
+              if (!save.settings.reducedMotion) shake = Math.max(shake, e.isBoss ? 0.35 : 0.15);
+              if (e.isBoss) unlockAch('kingpin');
+            }
+            break;
+          }
+        }
+      } else if (!hit && !p.fromPlayer) {
+        if (Math.hypot(p.mesh.position.x - activeMesh.position.x, p.mesh.position.z - activeMesh.position.z) < 1.45) {
+          player.hp -= p.dmg;
+          AUDIO.boom(false);
+          const f = document.getElementById('damage-flash');
+          f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 130);
+          if (!save.settings.reducedMotion) shake = Math.max(shake, 0.18);
+          hit = true;
+          if (player.hp <= 0) { finishMission(false); return; }
+        }
+      }
+      if (hit) { p.active = false; p.mesh.visible = false; }
+    }
+
+    // Particles
+    for (const pt of partPool) {
+      if (!pt.active) continue;
+      pt.life -= dt; pt.vy -= 14 * dt;
+      pt.mesh.position.x += pt.vx * dt; pt.mesh.position.y = Math.max(0.1, pt.mesh.position.y + pt.vy * dt); pt.mesh.position.z += pt.vz * dt;
+      if (pt.life <= 0) { pt.active = false; pt.mesh.visible = false; }
+    }
+
+    // Win checks for eliminate / boss missions
+    if ((mData.mode === 'eliminate' || mData.mode === 'boss') && enemies.length === 0) {
+      finishMission(true); return;
+    }
+
+    // Camera follow
+    const camTarget = new THREE.Vector3(activeMesh.position.x, 25, activeMesh.position.z + 20);
+    camera.position.lerp(camTarget, 0.12);
+    if (shake > 0) {
+      shake -= dt;
+      camera.position.x += (Math.random() - 0.5) * 0.6;
+      camera.position.y += (Math.random() - 0.5) * 0.4;
+    }
+    camera.lookAt(activeMesh.position.x, 0, activeMesh.position.z);
+
+    updateHUD();
+  }
+
+  function finishMission(win) {
+    state = 'results';
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    const mData = MISSIONS[missionIdx];
+    if (win) {
+      const bonus = Math.round(mData.reward * CONFIG.DIFF[save.difficulty].rewardMult);
+      save.cash += bonus; missionCash += bonus;
+      if (missionIdx + 2 > save.unlockedMissions) save.unlockedMissions = Math.min(MISSIONS.length, missionIdx + 2);
+      if (missionIdx === 0) unlockAch('first_ride');
+      document.getElementById('res-title').textContent = 'CONTRACT COMPLETE!';
+      document.getElementById('res-title').className = 'text-3xl font-black text-cyan-300 mb-1';
+      document.getElementById('res-sub').textContent = mData.title;
+      document.getElementById('btn-res-next').classList.toggle('hidden', missionIdx >= MISSIONS.length - 1);
+    } else {
+      document.getElementById('res-title').textContent = 'WASTED / BUSTED';
+      document.getElementById('res-title').className = 'text-3xl font-black text-pink-500 mb-1';
+      document.getElementById('res-sub').textContent = 'Ride Wrecked';
+      document.getElementById('btn-res-next').classList.add('hidden');
+    }
+    if (score > save.highScore) save.highScore = score;
+    persistSave();
+    document.getElementById('res-score').textContent = score;
+    document.getElementById('res-kills').textContent = kills;
+    document.getElementById('res-cash').textContent = '+$' + missionCash;
+    document.getElementById('screen-results').classList.remove('hidden');
+  }
+
+  /* =====================================================================
+   * 8. UI & INPUTS
+   * ===================================================================== */
+  function isTouch() { return 'ontouchstart' in window || navigator.maxTouchPoints > 0; }
+  function hideAllScreens() {
+    ['screen-title','screen-missions','screen-garage','screen-settings','screen-tutorial','screen-achievements','screen-credits','screen-pause','screen-results']
+      .forEach(id => document.getElementById(id).classList.add('hidden'));
+  }
+
+  function updateHUD() {
+    if (!player) return;
+    document.getElementById('hud-mode').textContent = player.inVehicle ? player.inVehicle.spec.name : 'ON FOOT';
+    document.getElementById('hud-hp-txt').textContent = `${Math.max(0, Math.ceil(player.hp))}/${player.maxHp}`;
+    document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    document.getElementById('hud-cash').textContent = save.cash;
+    document.getElementById('hud-stars').textContent = '★'.repeat(wantedStars) + '☆'.repeat(5 - wantedStars);
+
+    const m = MISSIONS[missionIdx];
+    document.getElementById('hud-mission-title').textContent = m.title;
+    const objTxt = m.mode === 'checkpoint'
+      ? `Checkpoints: ${checkpointsDone}/${m.checkpoints}`
+      : `Targets Remaining: ${enemies.length}`;
+    document.getElementById('hud-objective').textContent = objTxt;
+    document.getElementById('hud-obj-mobile').textContent = objTxt;
+
+    const boss = enemies.find(e => e.isBoss);
+    const bh = document.getElementById('boss-hud');
+    if (boss) {
+      bh.classList.remove('hidden');
+      document.getElementById('boss-hp-txt').textContent = `${Math.max(0, Math.ceil(boss.hp))}/${boss.maxHp}`;
+      document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+    } else bh.classList.add('hidden');
+  }
+
+  function refreshTitle() {
+    document.getElementById('title-highscore').textContent = save.highScore;
+    document.getElementById('title-cash').textContent = '$' + save.cash;
+  }
+
+  function renderMissions() {
+    const el = document.getElementById('mission-list'); el.innerHTML = '';
+    MISSIONS.forEach((m, i) => {
+      const open = i < save.unlockedMissions;
+      const c = document.createElement('div');
+      c.className = `rounded-xl p-4 border ${open ? 'border-pink-400/45 bg-white/5' : 'border-white/10 bg-black/30 opacity-60'}`;
+      c.innerHTML = `
+        <div class="text-xs text-cyan-300 font-bold uppercase">Contract 0${i + 1}</div>
+        <div class="text-lg font-black text-white">${m.title}</div>
+        <div class="text-xs text-slate-300 mb-2">${m.desc}</div>
+        <div class="text-xs text-emerald-300 font-bold mb-3">Payout: $${m.reward}</div>
+        <button class="w-full rounded-lg py-2 text-xs font-bold ${open ? 'btn-vice' : 'bg-white/10'}" ${open ? '' : 'disabled'}>
+          ${open ? 'START CONTRACT' : 'LOCKED'}
+        </button>`;
+      if (open) c.querySelector('button').onclick = () => startMission(i);
+      el.appendChild(c);
+    });
+  }
+
+  function renderGarage() {
+    document.getElementById('garage-cash').textContent = '$' + save.cash;
+    const rl = document.getElementById('ride-list'); rl.innerHTML = '';
+    VEHICLES.forEach(v => {
+      const owned = save.unlockedVehicles.includes(v.id);
+      const sel = save.selectedVehicle === v.id;
+      const c = document.createElement('div');
+      c.className = `rounded-xl p-3.5 border ${sel ? 'border-cyan-400 bg-cyan-500/10' : 'border-white/15 bg-white/5'}`;
+      c.innerHTML = `
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-black text-white">${v.name}</span>
+          <span class="text-xs text-slate-300">SPD ${v.speed} • HP ${v.hp}</span>
+        </div>
+        <button class="w-full mt-2 rounded-lg py-1.5 text-xs font-bold ${sel ? 'bg-cyan-500 text-slate-950' : owned ? 'btn-ghost' : 'btn-vice'}">
+          ${sel ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY ($${v.cost})`}
+        </button>`;
+      c.querySelector('button').onclick = () => {
+        if (owned) { save.selectedVehicle = v.id; persistSave(); renderGarage(); }
+        else if (save.cash >= v.cost) {
+          save.cash -= v.cost; save.unlockedVehicles.push(v.id); save.selectedVehicle = v.id;
+          unlockAch('collector'); persistSave(); renderGarage();
+        }
+      };
+      rl.appendChild(c);
+    });
+
+    const ul = document.getElementById('upgrade-list'); ul.innerHTML = '';
+    UPGRADES.forEach(u => {
+      const lvl = save.upgrades[u.id];
+      const cost = u.baseCost * (lvl + 1);
+      const max = lvl >= u.max;
+      const c = document.createElement('div');
+      c.className = 'rounded-xl p-3.5 border border-white/15 bg-white/5';
+      c.innerHTML = `
+        <div class="flex justify-between text-sm font-bold text-white"><span>${u.name}</span><span class="text-pink-400">Lv ${lvl}/${u.max}</span></div>
+        <div class="text-xs text-slate-300 mb-2">${u.desc}</div>
+        <button class="w-full rounded-lg py-1.5 text-xs font-bold ${max ? 'bg-white/10' : 'btn-vice'}" ${max ? 'disabled' : ''}>
+          ${max ? 'MAXED' : `UPGRADE ($${cost})`}
+        </button>`;
+      if (!max) c.querySelector('button').onclick = () => {
+        if (save.cash >= cost) { save.cash -= cost; save.upgrades[u.id]++; persistSave(); renderGarage(); }
+      };
+      ul.appendChild(c);
+    });
+  }
+
+  function renderAchievements() {
+    const el = document.getElementById('achievement-list'); el.innerHTML = '';
+    ACHIEVEMENTS.forEach(a => {
+      const ok = save.achievements.includes(a.id);
+      const r = document.createElement('div');
+      r.className = `rounded-xl p-3 border ${ok ? 'border-cyan-400/60 bg-cyan-500/10' : 'border-white/10 bg-white/5 opacity-60'}`;
+      r.innerHTML = `<div class="font-bold text-sm ${ok ? 'text-cyan-300' : 'text-slate-300'}">${ok ? '★ ' : '☆ '}${a.name}</div><div class="text-xs text-slate-300">${a.desc}</div>`;
+      el.appendChild(r);
+    });
+  }
+
+  function showPause(p) {
+    if (p && state === 'playing') { state = 'paused'; document.getElementById('screen-pause').classList.remove('hidden'); }
+    else if (!p && state === 'paused') { state = 'playing'; document.getElementById('screen-pause').classList.add('hidden'); }
+  }
+
+  document.getElementById('btn-play').onclick = () => startMission(Math.min(save.unlockedMissions - 1, MISSIONS.length - 1));
+  document.getElementById('btn-missions').onclick = () => { hideAllScreens(); renderMissions(); document.getElementById('screen-missions').classList.remove('hidden'); };
+  document.getElementById('btn-garage').onclick = () => { hideAllScreens(); renderGarage(); document.getElementById('screen-garage').classList.remove('hidden'); };
+  document.getElementById('btn-settings').onclick = () => { hideAllScreens(); document.getElementById('screen-settings').classList.remove('hidden'); };
+  document.getElementById('btn-tutorial').onclick = () => { hideAllScreens(); document.getElementById('screen-tutorial').classList.remove('hidden'); };
+  document.getElementById('btn-achievements').onclick = () => { hideAllScreens(); renderAchievements(); document.getElementById('screen-achievements').classList.remove('hidden'); };
+  document.getElementById('btn-credits').onclick = () => { hideAllScreens(); document.getElementById('screen-credits').classList.remove('hidden'); };
+  document.getElementById('btn-pause').onclick = () => showPause(true);
+  document.getElementById('btn-resume').onclick = () => showPause(false);
+  document.getElementById('btn-restart').onclick = () => startMission(missionIdx);
+  document.getElementById('btn-quit').onclick = () => {
+    state = 'title'; clearMission(); hideAllScreens();
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('touch-controls').classList.add('hidden');
+    refreshTitle(); document.getElementById('screen-title').classList.remove('hidden');
+  };
+  document.getElementById('btn-res-next').onclick = () => startMission(Math.min(MISSIONS.length - 1, missionIdx + 1));
+  document.getElementById('btn-res-menu').onclick = () => document.getElementById('btn-quit').click();
+  document.getElementById('btn-hud-enter').onclick = () => toggleVehicle();
+  document.getElementById('btn-fullscreen').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+  document.getElementById('btn-mute').onclick = () => {
+    save.settings.muted = !save.settings.muted; AUDIO.setVol();
+    document.getElementById('btn-mute').textContent = save.settings.muted ? '🔇' : '🔊';
+    persistSave();
+  };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+    hideAllScreens(); refreshTitle(); document.getElementById('screen-title').classList.remove('hidden');
+  });
+  document.querySelectorAll('.diff-btn').forEach(b => b.onclick = () => {
+    save.difficulty = b.dataset.diff;
+    document.querySelectorAll('.diff-btn').forEach(x => x.className = x === b ? 'diff-btn btn-vice rounded px-3 py-1 font-bold' : 'diff-btn btn-ghost rounded px-3 py-1 font-bold');
+    persistSave();
+  });
+
+  // Settings
+  document.getElementById('set-volume').value = Math.round(save.settings.volume * 100);
+  document.getElementById('set-vol-label').textContent = Math.round(save.settings.volume * 100) + '%';
+  document.getElementById('set-volume').oninput = (e) => {
+    save.settings.volume = e.target.value / 100;
+    document.getElementById('set-vol-label').textContent = e.target.value + '%';
+    AUDIO.setVol(); persistSave();
+  };
+  document.getElementById('set-quality').value = save.settings.quality;
+  document.getElementById('set-quality').onchange = (e) => { save.settings.quality = e.target.value; applyQuality(); persistSave(); };
+  document.getElementById('set-colorblind').checked = save.settings.colorblind;
+  document.getElementById('set-colorblind').onchange = (e) => { save.settings.colorblind = e.target.checked; persistSave(); };
+  document.getElementById('set-reduced-motion').checked = save.settings.reducedMotion;
+  document.getElementById('set-reduced-motion').onchange = (e) => { save.settings.reducedMotion = e.target.checked; persistSave(); };
+  document.getElementById('set-text-scale').value = String(save.settings.textScale);
+  document.documentElement.style.setProperty('--font-scale', save.settings.textScale);
+  document.getElementById('set-text-scale').onchange = (e) => {
+    save.settings.textScale = parseFloat(e.target.value);
+    document.documentElement.style.setProperty('--font-scale', save.settings.textScale);
+    persistSave();
+  };
+  document.getElementById('btn-reset-save').onclick = () => {
+    if (confirm('Reset all Metro Vice 06 save data?')) {
+      save = structuredClone(DEFAULT_SAVE); persistSave(); location.reload();
+    }
+  };
+
+  // Keyboard & Mouse
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Escape' || e.code === 'KeyP') showPause(state === 'playing');
+    if ((e.code === 'KeyF' || e.code === 'KeyE') && state === 'playing') toggleVehicle();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('mousemove', (e) => {
+    pointer.x = (e.clientX / innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  });
+  window.addEventListener('mousedown', (e) => { if (state === 'playing' && e.button === 0) mouseDown = true; });
+  window.addEventListener('mouseup', () => { mouseDown = false; });
+  window.addEventListener('blur', () => { if (state === 'playing') showPause(true); });
+
+  // Touch Controls
+  const joyBase = document.getElementById('joy-base'), joyKnob = document.getElementById('joy-knob');
+  let jOn = false, jId = null;
+  joyBase.addEventListener('touchstart', (e) => { e.preventDefault(); jOn = true; jId = e.changedTouches[0].identifier; }, { passive: false });
+  joyBase.addEventListener('touchmove', (e) => {
+    if (!jOn) return; e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier !== jId) continue;
+      const r = joyBase.getBoundingClientRect();
+      const dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const maxR = 38, d = Math.min(maxR, Math.hypot(dx, dy)), a = Math.atan2(dy, dx);
+      joyKnob.style.transform = `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`;
+      touchMove.x = (Math.cos(a) * d) / maxR; touchMove.y = (Math.sin(a) * d) / maxR;
+    }
+  }, { passive: false });
+  const endJoy = () => { jOn = false; touchMove.x = 0; touchMove.y = 0; joyKnob.style.transform = 'translate(0,0)'; };
+  joyBase.addEventListener('touchend', endJoy); joyBase.addEventListener('touchcancel', endJoy);
+
+  document.getElementById('btn-touch-fire').addEventListener('touchstart', (e) => { e.preventDefault(); touchFire = true; }, { passive: false });
+  document.getElementById('btn-touch-fire').addEventListener('touchend', () => { touchFire = false; });
+  document.getElementById('btn-touch-enter').addEventListener('touchstart', (e) => { e.preventDefault(); toggleVehicle(); }, { passive: false });
+
+  /* =====================================================================
+   * 9. MAIN LOOP
+   * ===================================================================== */
+  refreshTitle();
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(CONFIG.MAX_DT, (now - last) / 1000);
+    last = now;
+    if (state === 'playing') updateGame(dt);
+    else if (state === 'title') {
+      camera.position.x = Math.sin(now * 0.00025) * 28;
+      camera.position.z = Math.cos(now * 0.00025) * 28;
+      camera.position.y = 22;
+      camera.lookAt(0, 2, 0);
+    }
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
