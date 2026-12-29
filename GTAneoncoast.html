@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON COAST | Open World</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#brand{position:absolute;top:18px;left:20px;font-size:22px;font-weight:900;letter-spacing:3px;text-shadow:0 2px 8px #000}
+#mission{position:absolute;top:65px;left:20px;background:#07121dcc;padding:12px 16px;border-left:4px solid #f5bd4b;border-radius:4px;max-width:280px}
+#stats{position:absolute;right:20px;top:20px;text-align:right;background:#07121dcc;padding:12px;border-radius:8px}
+#speed{font-size:28px;font-weight:bold}
+#message{position:absolute;bottom:115px;left:50%;transform:translateX(-50%);background:#07121ddd;padding:10px 18px;border-radius:30px;white-space:nowrap}
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 20px;pointer-events:none}
+.pad{display:flex;gap:10px;align-items:end;pointer-events:auto}
+.ctrl{width:58px;height:58px;border-radius:50%;border:1px solid #ffffff70;background:#142638b8;color:white;font-size:22px;touch-action:none;user-select:none}
+.ctrl:active{background:#1685c9}
+#help{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:12px;color:#d8e4ed;text-shadow:0 2px 4px #000}
+@media(hover:hover) and (pointer:fine){#controls{opacity:.25}#controls:hover{opacity:1}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand">NEON COAST <span style="color:#e8b94f">VI</span></div>
+ <div id="mission"><b>MISSION 01 — THE GETAWAY</b><br><small>Drive through the golden checkpoint.</small></div>
+ <div id="stats"><div id="speed">000 KM/H</div><div id="wanted">WANTED: ☆☆☆☆☆</div><div id="cash">$ 2,500</div></div>
+ <div id="message">WASD to drive · Drag to look around</div>
+ <div id="help">W / ↑ Accelerate · S / ↓ Brake · A D / ← → Steer · Space Handbrake</div>
+</div>
+<div id="controls">
+ <div class="pad">
+  <button class="ctrl" data-key="a">◀</button>
+  <button class="ctrl" data-key="d">▶</button>
+ </div>
+ <div class="pad">
+  <button class="ctrl" data-key="s">▼</button>
+  <button class="ctrl" data-key="w">▲</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ab7d4);
+scene.fog = new THREE.FogExp2(0x9bb6c4,0.0024);
+
+const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1200);
+const renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc8e4ff,0x42433c,2.0));
+const sun=new THREE.DirectionalLight(0xffe2b6,3.2);
+sun.position.set(-100,150,80);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-180;sun.shadow.camera.right=180;
+sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;
+scene.add(sun);
+
+const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const asphalt=mat(0x30383b),concrete=mat(0x8b8a81),grass=mat(0x4a6650);
+const white=mat(0xe4e3d9),yellow=mat(0xe9b84c),glass= new THREE.MeshStandardMaterial({color:0x26485b,metalness:.65,roughness:.2});
+const buildingMats=[0x8e8172,0x9b9b91,0x6c7b83,0xb0a18c,0x746f70,0xc0b29b].map(c=>mat(c,.88));
+
+function box(parent,x,y,z,w,h,d,material){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+
+// Ground and city blocks
+box(scene,0,-.7,0,600,1,600,grass);
+
+const roadMat=asphalt;
+for(let i=-5;i<=5;i++){
+ const p=i*42;
+ box(scene,p,-.16,0,13,.18,520,roadMat);
+ box(scene,0,-.15,p,520,.18,13,roadMat);
+ // road centre markings
+ for(let z=-245;z<250;z+=15) box(scene,p,-.055,z,0.22,.03,6,yellow);
+ for(let x=-245;x<250;x+=15) box(scene,x,-.05,p,6,.03,.22,yellow);
+}
+
+// Pavements and buildings
+const buildings=[];
+for(let gx=-5;gx<5;gx++) for(let gz=-5;gz<5;gz++){
+ if(Math.abs(gx)<1&&Math.abs(gz)<1)continue;
+ const cx=gx*42+21,cz=gz*42+21;
+ box(scene,cx,-.1,cz,28,.3,28,concrete);
+ const count=1+Math.floor(Math.random()*3);
+ for(let n=0;n<count;n++){
+  const w=7+Math.random()*8,d=7+Math.random()*8,h=12+Math.random()*65;
+  const x=cx+(Math.random()-.5)*15,z=cz+(Math.random()-.5)*15;
+  const b=box(scene,x,h/2,z,w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)]);
+  buildings.push(b);
+  // roof equipment
+  if(h>35)box(scene,x,h+1,z,w*.35,2,d*.35,mat(0x59616a));
+  // repeated facade window bands
+  const winMat=new THREE.MeshStandardMaterial({color:0x6e9aab,metalness:.35,roughness:.28,emissive:0x172a32});
+  for(let yy=4;yy<h-2;yy+=5){
+   for(let xx=-w/2+1.3;xx<w/2-1;xx+=2.8){
+    const win=box(scene,x+xx,yy,z+d/2+.03,.9,1.7,.08,winMat);
+    win.castShadow=false;
+   }
+  }
+ }
+}
+
+// Waterfront
+const water=new THREE.Mesh(new THREE.PlaneGeometry(600,100),new THREE.MeshStandardMaterial({
+ color:0x247b98,metalness:.55,roughness:.22
+}));
+water.rotation.x=-Math.PI/2;water.position.set(0,-.35,-290);scene.add(water);
+
+// Streetlights
+for(let x=-210;x<=210;x+=42)for(let z=-210;z<=210;z+=42){
+ if(Math.random()>.6)continue;
+ const pole=box(scene,x,3,z, .18,6,.18,mat(0x303b40));
+ box(scene,x,6,z,.9,.14,.35,mat(0x3b4245));
+ const lamp=new THREE.PointLight(0xffdca0,0,22);lamp.position.set(x,5.7,z);scene.add(lamp);
+}
+
+// Player vehicle
+const car=new THREE.Group();scene.add(car);
+const bodyMat=new THREE.MeshPhysicalMaterial({color:0xb51f31,metalness:.72,roughness:.24,clearcoat:1,clearcoatRoughness:.15});
+box(car,0,1.05,0,2.3,.7,4.6,bodyMat);
+box(car,0,1.72,-.25,1.8,.85,2.25,glass);
+box(car,0,1.15,2.35,2.1,.3,.2,mat(0x181b20));
+const wheelMat=mat(0x111316,.95);
+const wheels=[];
+for(const x of [-1.18,1.18])for(const z of [-1.5,1.5]){
+ const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,20),wheelMat);
+ w.rotation.z=Math.PI/2;w.position.set(x,.55,z);w.castShadow=true;car.add(w);wheels.push(w);
+}
+for(const x of [-.72,.72]){
+ const lamp=new THREE.SpotLight(0xffefcf,30,65,.35,.5,1);
+ lamp.position.set(x,1.2,2.3);lamp.target.position.set(x,0,20);
+ car.add(lamp);car.add(lamp.target);
+}
+car.position.set(0,0,0);
+
+// Police vehicle
+const police=new THREE.Group();scene.add(police);
+box(police,0,1,0,2.25,.7,4.4,mat(0x101c2b));
+box(police,0,1.65,-.2,1.8,.7,2.1,glass);
+box(police,0,1.4,0,1.4,.12,.45,mat(0x20242b));
+const redLight=new THREE.PointLight(0xff2020,0,18);redLight.position.set(-.5,2,0);police.add(redLight);
+const blueLight=new THREE.PointLight(0x207bff,0,18);blueLight.position.set(.5,2,0);police.add(blueLight);
+police.position.set(45,0,-45);
+
+// Checkpoint
+const checkpoint=new THREE.Mesh(new THREE.TorusGeometry(5,.35,12,48),new THREE.MeshStandardMaterial({
+ color:0xffc34f,emissive:0xff8b12,emissiveIntensity:2
+}));
+checkpoint.position.set(42,2,0);scene.add(checkpoint);
+const beacon=new THREE.PointLight(0xffa52c,30,35);beacon.position.copy(checkpoint.position);scene.add(beacon);
+
+// Input
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)});
+ b.addEventListener('pointerup',()=>keys[k]=false);
+ b.addEventListener('pointercancel',()=>keys[k]=false);
+});
+
+// Camera drag
+let lookX=0,lookY=0,drag=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){drag=true;lastX=e.clientX;lastY=e.clientY}});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{
+ if(drag){lookX-= (e.clientX-lastX)*.006;lookY=THREE.MathUtils.clamp(lookY+(e.clientY-lastY)*.003,-.25,.55);lastX=e.clientX;lastY=e.clientY}
+});
+
+// Driving
+let speed=0,heading=0,wanted=0,missionDone=false,cash=2500;
+const clock=new THREE.Clock();
+const msg=document.getElementById('message');
+function update(dt){
+ const forward=keys.w||keys.arrowup,back=keys.s||keys.arrowdown;
+ const left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright;
+ if(forward)speed+=25*dt;
+ if(back)speed-=35*dt;
+ if(keys[' '])speed*=Math.pow(.88,dt*60);
+ speed*=Math.pow(.985,dt*60);
+ speed=THREE.MathUtils.clamp(speed,-12,48);
+ if(Math.abs(speed)>.5)heading+=(left?1:0)-(right?1:0),heading+=0;
+ const steer=((left?1:0)-(right?1:0));
+ heading+=steer*dt*1.45*Math.min(1,Math.abs(speed)/8)*Math.sign(speed||1);
+ car.rotation.y=heading;
+ car.position.x+=Math.sin(heading)*speed*dt;
+ car.position.z+=Math.cos(heading)*speed*dt;
+ wheels.forEach(w=>w.rotation.x+=speed*dt*2.2);
+ car.position.x=THREE.MathUtils.clamp(car.position.x,-275,275);
+ car.position.z=THREE.MathUtils.clamp(car.position.z,-275,275);
+
+ // Police pursuit
+ const dist=police.position.distanceTo(car.position);
+ if(Math.abs(speed)>25&&dist<65)wanted=Math.min(3,wanted+dt*.06);
+ if(wanted>0){
+  const target=car.position.clone().sub(police.position);target.y=0;
+  const desired=Math.atan2(target.x,target.z);
+  police.rotation.y=desired;
+  police.position.add(new THREE.Vector3(Math.sin(desired),0,Math.cos(desired)).multiplyScalar(dt*(9+wanted*3)));
+  redLight.intensity=blueLight.intensity=10+Math.sin(performance.now()*.02)*8;
+  if(dist<4){speed*=.94;}
+ }else{
+  redLight.intensity=blueLight.intensity=0;
+ }
+ if(dist>100)wanted=Math.max(0,wanted-dt*.03);
+
+ // Mission
+ if(!missionDone&&car.position.distanceTo(checkpoint.position)<8){
+  missionDone=true;cash+=1000;wanted=0;
+  document.getElementById('mission').innerHTML='<b>MISSION COMPLETE</b><br><small>Checkpoint reached. Reward: $1,000</small>';
+  document.getElementById('cash').textContent='$ '+cash.toLocaleString();
+  msg.textContent='Mission completed! Explore the city.';
+  checkpoint.visible=false;beacon.intensity=0;
+ }
+ document.getElementById('speed').textContent=String(Math.round(Math.abs(speed)*3.6)).padStart(3,'0')+' KM/H';
+ document.getElementById('wanted').textContent='WANTED: '+'★'.repeat(Math.ceil(wanted))+'☆'.repeat(5-Math.ceil(wanted));
+}
+
+// Camera follow
+const camTarget=new THREE.Vector3();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ update(dt);
+ const distance=10, height=5;
+ const angle=heading+lookX;
+ const desired=new THREE.Vector3(
+  car.position.x-Math.sin(angle)*distance,
+  car.position.y+height+lookY*10,
+  car.position.z-Math.cos(angle)*distance
+ );
+ camera.position.lerp(desired,1-Math.exp(-5*dt));
+ camTarget.set(car.position.x,1.4,car.position.z);
+ camera.lookAt(camTarget);
+ checkpoint.rotation.z+=dt*.7;
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
