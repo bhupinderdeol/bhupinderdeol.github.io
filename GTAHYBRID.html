@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON COAST VI | Hybrid (Three.js + Phaser + Audio)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101820;color:white;font-family:Arial,sans-serif;touch-action:none;user-select:none}
+canvas#three-canvas{position:fixed;inset:0;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#brand{position:absolute;top:16px;left:18px;font-size:22px;font-weight:900;letter-spacing:3px;text-shadow:0 2px 8px #000}
+#mission{position:absolute;top:60px;left:18px;background:#07121dcc;padding:10px 14px;border-left:4px solid #f5bd4b;border-radius:4px;max-width:270px;font-size:13px}
+#stats{position:absolute;right:74px;top:16px;text-align:right;background:#07121dcc;padding:10px 14px;border-radius:8px}
+#speed{font-size:26px;font-weight:bold}
+#radar-wrap{position:fixed;left:18px;bottom:108px;width:116px;height:116px;border-radius:50%;overflow:hidden;border:2px solid #f5bd4b;background:#07121dcc;box-shadow:0 4px 16px #0008;pointer-events:none;z-index:15}
+#message{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#07121ddd;padding:8px 16px;border-radius:30px;white-space:nowrap;font-size:13px;z-index:15}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none;z-index:20}
+.pad{display:flex;gap:10px;align-items:end;pointer-events:auto}
+.ctrl{width:58px;height:58px;border-radius:50%;border:1px solid #ffffff70;background:#142638b8;color:white;font-size:21px;touch-action:none;display:flex;align-items:center;justify-content:center}
+.ctrl:active,.ctrl.active{background:#1685c9;transform:scale(.94)}
+#gear-btn{position:fixed;top:16px;right:16px;width:48px;height:48px;border-radius:50%;border:2px solid #f5bd4b;background:#07121ddd;color:#fff;font-size:20px;z-index:30;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#settings-drawer{position:fixed;top:74px;right:16px;width:255px;background:#07121ff2;border:1px solid #ffffff30;border-radius:10px;padding:14px;z-index:35;display:none;font-size:13px}
+#settings-drawer.open{display:block}
+#settings-drawer label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+#settings-drawer button{width:100%;margin-top:6px;padding:7px;border-radius:6px;border:1px solid #ffffff35;background:#142638;color:#fff;font-weight:bold;cursor:pointer}
+#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:#d8e4ed;text-shadow:0 2px 4px #000;pointer-events:none;z-index:12;white-space:nowrap}
+@media(hover:hover) and (pointer:fine){#controls{opacity:.35}#controls:hover{opacity:1}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand">NEON COAST <span style="color:#e8b94f">VI</span></div>
+ <div id="mission"><b>MISSION 01 — THE GETAWAY</b><br><small>Drive through the golden checkpoint.</small></div>
+ <div id="stats"><div id="speed">000 KM/H</div><div id="wanted">WANTED: ☆☆☆☆☆</div><div id="cash">$ 2,500</div></div>
+ <div id="message">Tap/WASD to drive · Drag to look · Audio unlocks on input</div>
+ <div id="help">W/↑ Gas · S/↓ Brake · A D/← → Steer · Space Drift</div>
+</div>
+
+<div id="radar-wrap"></div>
+
+<button id="gear-btn" title="Settings & Audio">⚙</button>
+<div id="settings-drawer">
+  <b>AUDIO & HYBRID SETTINGS</b>
+  <label>Master Vol <input id="vol-slider" type="range" min="0" max="100" value="65"></label>
+  <label>Engine Synth <input id="eng-toggle" type="checkbox" checked></label>
+  <label>Siren Synth <input id="sir-toggle" type="checkbox" checked></label>
+  <button id="radio-btn">RADIO: SYNTHWAVE</button>
+  <button id="mute-btn">AUDIO: ON</button>
+  <button id="reset-mission-btn">RESET CHECKPOINT</button>
+</div>
+
+<div id="controls">
+ <div class="pad">
+  <button class="ctrl" data-key="a">◀</button>
+  <button class="ctrl" data-key="d">▶</button>
+ </div>
+ <div class="pad">
+  <button class="ctrl" data-key=" " style="font-size:12px;font-weight:bold">DRIFT</button>
+  <button class="ctrl" data-key="s">▼</button>
+  <button class="ctrl" data-key="w">▲</button>
+ </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+/* ---------------- WEB AUDIO ENGINE ---------------- */
+const SFX = {
+  ctx: null, master: null, engOsc: null, engGain: null, sirTimer: 0, radioTimer: 0, radioStep: 0,
+  radioMode: 0, muted: false, engineOn: true, sirenOn: true,
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.65;
+      this.master.connect(this.ctx.destination);
+      this.engOsc = this.ctx.createOscillator();
+      this.engGain = this.ctx.createGain();
+      this.engOsc.type = 'sawtooth';
+      this.engOsc.frequency.value = 55;
+      this.engGain.gain.value = 0.001;
+      this.engOsc.connect(this.engGain);
+      this.engGain.connect(this.master);
+      this.engOsc.start();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  setVolume(v) { if (this.master) this.master.gain.value = this.muted ? 0 : v; },
+  update(dt, absSpeed, wanted, drifting) {
+    if (!this.ctx || this.muted) { if (this.engGain) this.engGain.gain.value = 0; return; }
+    const now = this.ctx.currentTime;
+    if (this.engineOn) {
+      this.engOsc.frequency.setTargetAtTime(52 + absSpeed * 3.1 + (drifting ? 18 : 0), now, 0.08);
+      this.engGain.gain.setTargetAtTime(Math.min(0.09, 0.015 + absSpeed * 0.0018), now, 0.1);
+    } else {
+      this.engGain.gain.setTargetAtTime(0, now, 0.08);
+    }
+    if (this.sirenOn && wanted > 0.25) {
+      this.sirTimer -= dt;
+      if (this.sirTimer <= 0) {
+        this.sirTimer = 0.36;
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(this.radioStep % 2 ? 780 : 590, now);
+        g.gain.setValueAtTime(0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.34);
+      }
+    }
+    if (this.radioMode > 0) {
+      this.radioTimer -= dt;
+      if (this.radioTimer <= 0) {
+        this.radioTimer = 0.28;
+        const scale = this.radioMode === 1 ? [220, 277, 330, 440, 330, 277] : [110, 130, 146, 196, 146, 130];
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = this.radioMode === 1 ? 'sine' : 'square';
+        o.frequency.setValueAtTime(scale[this.radioStep++ % scale.length], now);
+        g.gain.setValueAtTime(0.025, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.24);
+      }
+    }
+  },
+  chime() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.08);
+      g.gain.setValueAtTime(0.12, now + i * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.28);
+      o.connect(g); g.connect(this.master); o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.3);
+    });
+  },
+  bump() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+    g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.16);
+  }
+};
+
+/* ---------------- THREE.JS WORLD ---------------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ab7d4);
+scene.fog = new THREE.FogExp2(0x9bb6c4, 0.0024);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1200);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.domElement.id = 'three-canvas';
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc8e4ff, 0x42433c, 2.0));
+const sun = new THREE.DirectionalLight(0xffe2b6, 3.2);
+sun.position.set(-100, 150, 80);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -180; sun.shadow.camera.right = 180;
+sun.shadow.camera.top = 180; sun.shadow.camera.bottom = -180;
+scene.add(sun);
+
+const mat = (color, rough = .8, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+const asphalt = mat(0x30383b), concrete = mat(0x8b8a81), grass = mat(0x4a6650);
+const yellow = mat(0xe9b84c), glass = new THREE.MeshStandardMaterial({ color: 0x26485b, metalness: .65, roughness: .2 });
+const buildingMats = [0x8e8172, 0x9b9b91, 0x6c7b83, 0xb0a18c, 0x746f70, 0xc0b29b].map(c => mat(c, .88));
+
+function box(parent, x, y, z, w, h, d, material) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+
+box(scene, 0, -.7, 0, 600, 1, 600, grass);
+for (let i = -5; i <= 5; i++) {
+  const p = i * 42;
+  box(scene, p, -.16, 0, 13, .18, 520, asphalt);
+  box(scene, 0, -.15, p, 520, .18, 13, asphalt);
+  for (let z = -245; z < 250; z += 15) box(scene, p, -.055, z, 0.22, .03, 6, yellow);
+  for (let x = -245; x < 250; x += 15) box(scene, x, -.05, p, 6, .03, .22, yellow);
+}
+
+for (let gx = -5; gx < 5; gx++) for (let gz = -5; gz < 5; gz++) {
+  if (Math.abs(gx) < 1 && Math.abs(gz) < 1) continue;
+  const cx = gx * 42 + 21, cz = gz * 42 + 21;
+  box(scene, cx, -.1, cz, 28, .3, 28, concrete);
+  const count = 1 + Math.floor(Math.random() * 3);
+  for (let n = 0; n < count; n++) {
+    const w = 7 + Math.random() * 8, d = 7 + Math.random() * 8, h = 12 + Math.random() * 65;
+    const x = cx + (Math.random() - .5) * 15, z = cz + (Math.random() - .5) * 15;
+    box(scene, x, h / 2, z, w, h, d, buildingMats[Math.floor(Math.random() * buildingMats.length)]);
+    if (h > 35) box(scene, x, h + 1, z, w * .35, 2, d * .35, mat(0x59616a));
+  }
+}
+
+const water = new THREE.Mesh(new THREE.PlaneGeometry(600, 100), new THREE.MeshStandardMaterial({ color: 0x247b98, metalness: .55, roughness: .22 }));
+water.rotation.x = -Math.PI / 2; water.position.set(0, -.35, -290); scene.add(water);
+
+const car = new THREE.Group(); scene.add(car);
+const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xb51f31, metalness: .72, roughness: .24, clearcoat: 1, clearcoatRoughness: .15 });
+box(car, 0, 1.05, 0, 2.3, .7, 4.6, bodyMat);
+box(car, 0, 1.72, -.25, 1.8, .85, 2.25, glass);
+box(car, 0, 1.15, 2.35, 2.1, .3, .2, mat(0x181b20));
+const wheelMat = mat(0x111316, .95), wheels = [];
+for (const x of [-1.18, 1.18]) for (const z of [-1.5, 1.5]) {
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .28, 20), wheelMat);
+  w.rotation.z = Math.PI / 2; w.position.set(x, .55, z); w.castShadow = true; car.add(w); wheels.push(w);
+}
+for (const x of [-.72, .72]) {
+  const lamp = new THREE.SpotLight(0xffefcf, 30, 65, .35, .5, 1);
+  lamp.position.set(x, 1.2, 2.3); lamp.target.position.set(x, 0, 20);
+  car.add(lamp); car.add(lamp.target);
+}
+
+const police = new THREE.Group(); scene.add(police);
+box(police, 0, 1, 0, 2.25, .7, 4.4, mat(0x101c2b));
+box(police, 0, 1.65, -.2, 1.8, .7, 2.1, glass);
+box(police, 0, 1.4, 0, 1.4, .12, .45, mat(0x20242b));
+const redLight = new THREE.PointLight(0xff2020, 0, 18); redLight.position.set(-.5, 2, 0); police.add(redLight);
+const blueLight = new THREE.PointLight(0x207bff, 0, 18); blueLight.position.set(.5, 2, 0); police.add(blueLight);
+police.position.set(45, 0, -45);
+
+const checkpoint = new THREE.Mesh(new THREE.TorusGeometry(5, .35, 12, 48), new THREE.MeshStandardMaterial({ color: 0xffc34f, emissive: 0xff8b12, emissiveIntensity: 2 }));
+checkpoint.position.set(42, 2, 0); scene.add(checkpoint);
+const beacon = new THREE.PointLight(0xffa52c, 30, 35); beacon.position.copy(checkpoint.position); scene.add(beacon);
+
+/* ---------------- PHASER 3 RADAR OVERLAY ---------------- */
+let radarGfx = null;
+if (window.Phaser) {
+  new Phaser.Game({
+    type: Phaser.CANVAS,
+    parent: 'radar-wrap',
+    width: 116,
+    height: 116,
+    transparent: true,
+    scene: {
+      create() { radarGfx = this.add.graphics(); },
+      update() {
+        if (!radarGfx) return;
+        radarGfx.clear();
+        const cx = 58, cy = 58, sc = 0.55;
+        radarGfx.lineStyle(1, 0xffffff, 0.16);
+        radarGfx.strokeCircle(cx, cy, 28);
+        const dx = THREE.MathUtils.clamp((checkpoint.position.x - car.position.x) * sc, -46, 46);
+        const dz = THREE.MathUtils.clamp((checkpoint.position.z - car.position.z) * sc, -46, 46);
+        if (checkpoint.visible) { radarGfx.fillStyle(0xf5bd4b, 1); radarGfx.fillCircle(cx + dx, cy + dz, 4.5); }
+        const pdx = THREE.MathUtils.clamp((police.position.x - car.position.x) * sc, -46, 46);
+        const pdz = THREE.MathUtils.clamp((police.position.z - car.position.z) * sc, -46, 46);
+        radarGfx.fillStyle(0x38bdf8, 1); radarGfx.fillCircle(cx + pdx, cy + pdz, 4);
+        radarGfx.fillStyle(0xf43f5e, 1); radarGfx.fillCircle(cx, cy, 4.5);
+      }
+    }
+  });
+}
+
+/* ---------------- INPUT & UI ---------------- */
+const keys = {};
+addEventListener('keydown', e => { SFX.unlock(); keys[e.key.toLowerCase()] = true; if (e.key === ' ') e.preventDefault(); });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+document.querySelectorAll('[data-key]').forEach(b => {
+  const k = b.dataset.key;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); keys[k] = true; b.classList.add('active'); b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointerup', () => { keys[k] = false; b.classList.remove('active'); });
+  b.addEventListener('pointercancel', () => { keys[k] = false; b.classList.remove('active'); });
+});
+
+const drawer = document.getElementById('settings-drawer');
+document.getElementById('gear-btn').onclick = () => { SFX.unlock(); drawer.classList.toggle('open'); };
+document.getElementById('vol-slider').oninput = e => SFX.setVolume(e.target.value / 100);
+document.getElementById('eng-toggle').onchange = e => SFX.engineOn = e.target.checked;
+document.getElementById('sir-toggle').onchange = e => SFX.sirenOn = e.target.checked;
+const RADIO_LABELS = ['RADIO: OFF', 'RADIO: SYNTHWAVE', 'RADIO: BASS 06'];
+document.getElementById('radio-btn').onclick = e => { SFX.unlock(); SFX.radioMode = (SFX.radioMode + 1) % 3; e.target.textContent = RADIO_LABELS[SFX.radioMode]; };
+document.getElementById('mute-btn').onclick = e => { SFX.unlock(); SFX.muted = !SFX.muted; e.target.textContent = SFX.muted ? 'AUDIO: MUTED' : 'AUDIO: ON'; SFX.setVolume(document.getElementById('vol-slider').value / 100); };
+document.getElementById('reset-mission-btn').onclick = () => { missionDone = false; checkpoint.visible = true; beacon.intensity = 30; document.getElementById('mission').innerHTML = '<b>MISSION 01 — THE GETAWAY</b><br><small>Drive through the golden checkpoint.</small>'; };
+
+let lookX = 0, lookY = 0, drag = false, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('pointerdown', e => { SFX.unlock(); if (e.pointerType === 'mouse') { drag = true; lastX = e.clientX; lastY = e.clientY; } });
+addEventListener('pointerup', () => drag = false);
+addEventListener('pointermove', e => { if (drag) { lookX -= (e.clientX - lastX) * .006; lookY = THREE.MathUtils.clamp(lookY + (e.clientY - lastY) * .003, -.25, .55); lastX = e.clientX; lastY = e.clientY; } });
+
+let speed = 0, heading = 0, wanted = 0, missionDone = false, cash = 2500, bumpCd = 0;
+const clock = new THREE.Clock(), msg = document.getElementById('message');
+
+function update(dt) {
+  const forward = keys.w || keys.arrowup, back = keys.s || keys.arrowdown;
+  const left = keys.a || keys.arrowleft, right = keys.d || keys.arrowright, drift = !!keys[' '];
+  if (forward) speed += 25 * dt;
+  if (back) speed -= 35 * dt;
+  if (drift) speed *= Math.pow(.88, dt * 60);
+  speed *= Math.pow(.985, dt * 60);
+  speed = THREE.MathUtils.clamp(speed, -12, 48);
+  const steer = (left ? 1 : 0) - (right ? 1 : 0);
+  heading += steer * dt * (drift ? 2.05 : 1.45) * Math.min(1, Math.abs(speed) / 8) * Math.sign(speed || 1);
+  car.rotation.y = heading;
+  car.position.x = THREE.MathUtils.clamp(car.position.x + Math.sin(heading) * speed * dt, -275, 275);
+  car.position.z = THREE.MathUtils.clamp(car.position.z + Math.cos(heading) * speed * dt, -275, 275);
+  wheels.forEach(w => w.rotation.x += speed * dt * 2.2);
+
+  const dist = police.position.distanceTo(car.position);
+  if (Math.abs(speed) > 25 && dist < 65) wanted = Math.min(3, wanted + dt * .06);
+  bumpCd = Math.max(0, bumpCd - dt);
+  if (wanted > 0) {
+    const target = car.position.clone().sub(police.position); target.y = 0;
+    const desired = Math.atan2(target.x, target.z);
+    police.rotation.y = desired;
+    police.position.add(new THREE.Vector3(Math.sin(desired), 0, Math.cos(desired)).multiplyScalar(dt * (9 + wanted * 3)));
+    redLight.intensity = blueLight.intensity = 10 + Math.sin(performance.now() * .02) * 8;
+    if (dist < 4) { speed *= .94; if (bumpCd <= 0) { SFX.bump(); bumpCd = 0.45; } }
+  } else { redLight.intensity = blueLight.intensity = 0; }
+  if (dist > 100) wanted = Math.max(0, wanted - dt * .03);
+
+  if (!missionDone && car.position.distanceTo(checkpoint.position) < 8) {
+    missionDone = true; cash += 1000; wanted = 0; SFX.chime();
+    document.getElementById('mission').innerHTML = '<b>MISSION COMPLETE</b><br><small>Checkpoint reached. Reward: $1,000</small>';
+    document.getElementById('cash').textContent = '$ ' + cash.toLocaleString();
+    msg.textContent = 'Mission completed! Explore the city.';
+    checkpoint.visible = false; beacon.intensity = 0;
+  }
+
+  SFX.update(dt, Math.abs(speed), wanted, drift);
+  document.getElementById('speed').textContent = String(Math.round(Math.abs(speed) * 3.6)).padStart(3, '0') + ' KM/H';
+  document.getElementById('wanted').textContent = 'WANTED: ' + '★'.repeat(Math.ceil(wanted)) + '☆'.repeat(5 - Math.ceil(wanted));
+}
+
+const camTarget = new THREE.Vector3();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .04);
+  update(dt);
+  const angle = heading + lookX;
+  const desired = new THREE.Vector3(car.position.x - Math.sin(angle) * 10, car.position.y + 5 + lookY * 10, car.position.z - Math.cos(angle) * 10);
+  camera.position.lerp(desired, 1 - Math.exp(-5 * dt));
+  camTarget.set(car.position.x, 1.4, car.position.z);
+  camera.lookAt(camTarget);
+  checkpoint.rotation.z += dt * .7;
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
